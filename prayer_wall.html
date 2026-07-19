@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script>
+  window.addEventListener('error', function (e) {
+    console.error('Detailed error:', e.message, 'at', e.filename + ':' + e.lineno, e.error);
+  });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+  // ====== FILL THESE IN with your Supabase project values ======
+  var SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+  var SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+  // ================================================================
+
+  if (!window.supabase) {
+    console.error('Supabase library failed to load. Check your internet connection or the script tag URL.');
+  }
+  var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  function getVisitorId() {
+    var id = localStorage.getItem('church_visitor_id');
+    if (!id) {
+      id = 'v-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      localStorage.setItem('church_visitor_id', id);
+    }
+    return id;
+  }
+
+  window.storage = {
+    get: async function (key, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var res = await supabase.from('kv_store').select('value').eq('key', key).eq('visitor_id', vid).maybeSingle();
+      if (res.error || !res.data) throw new Error('Key not found: ' + key);
+      return { key: key, value: res.data.value, shared: !!shared };
+    },
+    set: async function (key, value, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var res = await supabase.from('kv_store').upsert({ key: key, visitor_id: vid, value: value, updated_at: new Date().toISOString() });
+      if (res.error) throw res.error;
+      return { key: key, value: value, shared: !!shared };
+    },
+    delete: async function (key, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var res = await supabase.from('kv_store').delete().eq('key', key).eq('visitor_id', vid);
+      if (res.error) throw res.error;
+      return { key: key, deleted: true, shared: !!shared };
+    },
+    list: async function (prefix, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var query = supabase.from('kv_store').select('key').eq('visitor_id', vid);
+      if (prefix) query = query.like('key', prefix + '%');
+      var res = await query;
+      if (res.error) throw res.error;
+      return { keys: res.data.map(function (d) { return d.key; }), prefix: prefix, shared: !!shared };
+    }
+  };
+})();
+</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prayer Wall | Grace Church</title>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --ember: #cc7a3d; --danger: #c96a5a; --green: #6fae7f; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .shared-nav {
+    width: 100%; max-width: 960px; margin: 0 auto; display: flex; justify-content: space-between;
+    align-items: center; padding: 20px 20px 0; flex-wrap: wrap; gap: 10px; font-family: 'Inter', sans-serif;
+  }
+  .shared-nav-brand { font-family: 'Fraunces', serif; font-size: 17px; color: var(--gold); }
+  .shared-nav-links { display: flex; gap: 18px; flex-wrap: wrap; }
+  .shared-nav-links a { color: var(--text-muted); text-decoration: none; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .shared-nav-links a:hover, .shared-nav-links a.active { color: var(--gold); }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --ember: #cc7a3d; --radius: 14px;
+  }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --radius: 14px;
+  }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --green: #6fae7f; --radius: 14px;
+  }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --ember: #cc7a3d; --danger: #c96a5a; --green: #6fae7f; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  #church-admin-modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(10,12,25,0.7);
+    z-index: 1000; align-items: center; justify-content: center;
+  }
+  #church-admin-modal-overlay.open { display: flex; }
+  #church-admin-modal-box {
+    background: var(--card, #212849); border: 1px solid var(--gold-soft, rgba(232,179,79,0.35));
+    border-radius: 14px; padding: 26px; width: 90%; max-width: 340px; text-align: center;
+    font-family: 'Inter', sans-serif; color: var(--text, #f3efe6);
+  }
+  #church-admin-modal-title { font-family: 'Fraunces', serif; font-size: 17px; margin-bottom: 14px; color: var(--gold, #e8b34f); }
+  #church-admin-modal-box input {
+    width: 100%; background: var(--bg-deep, #10142a); border: 1px solid var(--card-edge, rgba(243,239,230,0.09));
+    border-radius: 8px; color: var(--text, #f3efe6); font-family: 'Inter', sans-serif; font-size: 14px;
+    padding: 10px 12px; margin-bottom: 10px; box-sizing: border-box;
+  }
+  #church-admin-modal-error { color: #c96a5a; font-size: 12.5px; min-height: 16px; margin-bottom: 8px; }
+  #church-admin-modal-actions { display: flex; gap: 8px; }
+  #church-admin-modal-actions button {
+    flex: 1; border: none; border-radius: 999px; padding: 11px; font-weight: 700; font-size: 13.5px;
+    cursor: pointer; font-family: 'Inter', sans-serif;
+  }
+  #church-admin-modal-submit { background: var(--gold, #e8b34f); color: #2a1d08; }
+  #church-admin-modal-cancel { background: transparent; border: 1px solid var(--card-edge, rgba(243,239,230,0.09)) !important; color: var(--text-muted, #9aa0c4); }
+  #church-toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--card, #212849); border: 1px solid var(--gold-soft, rgba(232,179,79,0.35));
+    color: var(--text, #f3efe6); padding: 10px 18px; border-radius: 999px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 1100; font-family: 'Inter', sans-serif;
+  }
+  #church-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #church-confirm-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(10,12,25,0.7);
+    z-index: 1000; align-items: center; justify-content: center;
+  }
+  #church-confirm-overlay.open { display: flex; }
+  #church-confirm-box {
+    background: var(--card, #212849); border: 1px solid var(--gold-soft, rgba(232,179,79,0.35));
+    border-radius: 14px; padding: 24px; width: 90%; max-width: 360px; text-align: center;
+    font-family: 'Inter', sans-serif; color: var(--text, #f3efe6); font-size: 14px; line-height: 1.5;
+  }
+  #church-confirm-actions { display: flex; gap: 8px; margin-top: 16px; }
+  #church-confirm-actions button { flex: 1; border: none; border-radius: 999px; padding: 10px; font-weight: 700; font-size: 13px; cursor: pointer; font-family: 'Inter', sans-serif; }
+  #church-confirm-yes { background: var(--gold, #e8b34f); color: #2a1d08; }
+  #church-confirm-no { background: transparent; border: 1px solid var(--card-edge, rgba(243,239,230,0.09)) !important; color: var(--text-muted, #9aa0c4); }
+
+  [data-theme="light"] {
+    --bg: #f6f1e6; --bg-deep: #efe7d6; --card: #ffffff; --card-edge: rgba(30,25,10,0.09);
+    --text: #2a2313; --text-muted: #7a715c; --gold: #c9891f; --gold-soft: rgba(201,137,31,0.22);
+    --ember: #cc7a3d; --danger: #b1493a; --green: #4a8a5c;
+  }
+  #prayer-wall-root {
+    background: radial-gradient(ellipse 120% 80% at 50% -10%, color-mix(in srgb, var(--card) 40%, var(--bg)) 0%, var(--bg) 45%, var(--bg-deep) 100%);
+    color: var(--text); font-family: 'Inter', sans-serif; min-height: 100%;
+    padding: 0 20px 90px; display: flex; flex-direction: column; align-items: center;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+  .pw-topbar { width: 100%; max-width: 900px; display: flex; justify-content: flex-end; padding: 16px 0 0; }
+  .pw-theme-toggle {
+    background: var(--card); border: 1px solid var(--card-edge); color: var(--text-muted);
+    border-radius: 999px; padding: 6px 14px; font-size: 12px; cursor: pointer; font-family: 'Inter', sans-serif;
+  }
+  .pw-hero {
+    width: 100%; max-width: 700px; text-align: center; margin: 20px 0 28px; padding: 36px 24px;
+    border-radius: 20px; position: relative; overflow: hidden;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--card) 60%, transparent) 0%, transparent 100%);
+  }
+  .pw-hero-bg { position: absolute; inset: 0; z-index: 0; opacity: 0.5; pointer-events: none; }
+  .pw-hero-content { position: relative; z-index: 1; }
+  .pw-eyebrow { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; font-weight: 600; }
+  .pw-title { font-family: 'Fraunces', serif; font-weight: 500; font-size: clamp(30px, 6vw, 44px); margin: 0 0 16px; line-height: 1.08; }
+  .pw-verse { font-family: 'Fraunces', serif; font-style: italic; font-size: 16px; color: var(--text); max-width: 480px; margin: 0 auto 6px; line-height: 1.5; }
+  .pw-verse-ref { font-size: 12px; color: var(--text-muted); margin-bottom: 18px; }
+  .pw-hero-sub { color: var(--text-muted); font-size: 14.5px; line-height: 1.6; max-width: 460px; margin: 0 auto; }
+  .pw-stats { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 24px; }
+  .pw-stat { background: var(--card); border: 1px solid var(--card-edge); border-radius: 12px; padding: 10px 18px; text-align: center; min-width: 120px; }
+  .pw-stat-num { font-family: 'Fraunces', serif; font-size: 20px; color: var(--gold); }
+  .pw-stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .pw-encouragement {
+    width: 100%; max-width: 480px; background: var(--card); border: 1px solid var(--gold-soft);
+    border-radius: var(--radius); padding: 16px 20px; text-align: center; margin-bottom: 30px;
+  }
+  .pw-encouragement-title { font-size: 12px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; font-weight: 600; }
+  .pw-encouragement-text { font-family: 'Fraunces', serif; font-size: 15px; line-height: 1.5; }
+  .pw-toolbar { width: 100%; max-width: 900px; display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .pw-search { flex: 1; min-width: 200px; background: var(--card); border: 1px solid var(--card-edge); border-radius: 999px; padding: 10px 16px; color: var(--text); font-family: 'Inter', sans-serif; font-size: 13.5px; }
+  .pw-search:focus { outline: 2px solid var(--gold-soft); border-color: var(--gold); }
+  .pw-sort-select { background: var(--card); border: 1px solid var(--card-edge); border-radius: 999px; padding: 10px 14px; color: var(--text); font-size: 13px; font-family: 'Inter', sans-serif; }
+  .pw-filter-row { width: 100%; max-width: 900px; display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 26px; }
+  .pw-filter-chip {
+    background: var(--card); border: 1px solid var(--card-edge); color: var(--text-muted);
+    border-radius: 999px; padding: 7px 14px; font-size: 12.5px; cursor: pointer; font-family: 'Inter', sans-serif;
+  }
+  .pw-filter-chip.active { background: var(--gold); color: #2a1d08; border-color: var(--gold); }
+  .pw-actions { display: flex; gap: 10px; margin: 4px 0 30px; flex-wrap: wrap; justify-content: center; }
+  .pw-btn { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 14px; border-radius: 999px; padding: 11px 22px; border: 1px solid transparent; cursor: pointer; transition: transform 0.15s ease; }
+  .pw-btn:hover { transform: translateY(-1px); }
+  .pw-btn-primary { background: var(--gold); color: #2a1d08; }
+  .pw-btn-ghost { background: transparent; color: var(--text-muted); border-color: var(--card-edge); }
+  .pw-btn-ghost:hover { color: var(--text); }
+  .pw-floating-btn {
+    position: fixed; bottom: 24px; right: 24px; z-index: 50;
+    background: var(--gold); color: #2a1d08; border: none; border-radius: 999px;
+    padding: 14px 22px; font-weight: 700; font-size: 14px; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35); font-family: 'Inter', sans-serif;
+  }
+  .pw-form-wrap, .pw-login-wrap {
+    width: 100%; max-width: 520px; background: var(--card); border: 1px solid var(--card-edge);
+    border-radius: var(--radius); padding: 24px; margin-bottom: 30px; display: none;
+  }
+  .pw-form-wrap.open, .pw-login-wrap.open { display: block; }
+  .pw-form-wrap label, .pw-login-wrap label { display: block; font-size: 12px; color: var(--text-muted); margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .pw-form-wrap label:first-of-type, .pw-login-wrap label:first-of-type { margin-top: 0; }
+  .pw-form-wrap input, .pw-form-wrap textarea, .pw-form-wrap select, .pw-login-wrap input {
+    width: 100%; background: var(--bg-deep); border: 1px solid var(--card-edge); border-radius: 8px;
+    color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; padding: 10px 12px; resize: vertical;
+  }
+  .pw-form-wrap input:focus, .pw-form-wrap textarea:focus, .pw-form-wrap select:focus, .pw-login-wrap input:focus {
+    outline: 2px solid var(--gold-soft); outline-offset: 1px; border-color: var(--gold);
+  }
+  .pw-visibility { display: flex; gap: 10px; margin-top: 8px; }
+  .pw-visibility button { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--card-edge); background: var(--bg-deep); color: var(--text-muted); font-size: 13px; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .pw-visibility button.active { border-color: var(--gold); color: var(--gold); background: rgba(232,179,79,0.08); }
+  .pw-visibility-note { font-size: 12px; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
+  .pw-form-submit-row { display: flex; gap: 10px; margin-top: 20px; }
+  .pw-login-error { font-size: 12.5px; color: var(--danger); min-height: 16px; margin: 8px 0 0; }
+  .pw-thankyou { display: none; text-align: center; padding: 20px; }
+  .pw-thankyou.show { display: block; }
+  .pw-thankyou-title { font-family: 'Fraunces', serif; font-size: 18px; color: var(--gold); margin-bottom: 6px; }
+  .pw-section-title { font-family: 'Fraunces', serif; font-size: 18px; margin: 10px 0 14px; width: 100%; max-width: 900px; text-align: left; }
+  .pw-flags-row { width: 100%; max-width: 900px; display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 26px; }
+  .pw-flag-pill { background: var(--card); border: 1px solid var(--card-edge); border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+  .pw-most-prayed { width: 100%; max-width: 900px; margin-bottom: 30px; }
+  .pw-most-prayed-list { display: flex; flex-direction: column; gap: 8px; }
+  .pw-most-prayed-item { background: var(--card); border: 1px solid var(--card-edge); border-radius: 10px; padding: 10px 16px; display: flex; justify-content: space-between; font-size: 13.5px; }
+  .pw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; width: 100%; max-width: 900px; margin-bottom: 40px; }
+  .pw-card { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--radius); padding: 20px 18px 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: flex; flex-direction: column; position: relative; }
+  .pw-card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .pw-category-badge { font-size: 11.5px; background: rgba(232,179,79,0.12); color: var(--gold); border-radius: 999px; padding: 4px 10px; font-weight: 600; }
+  .pw-card-icons { display: flex; gap: 6px; }
+  .pw-icon-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 13px; padding: 2px; }
+  .pw-icon-btn:hover { color: var(--gold); }
+  .pw-flames-row { font-size: 15px; letter-spacing: 1px; margin-bottom: 4px; min-height: 20px; }
+  .pw-flames-count { font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; }
+  .pw-card-text { font-size: 14.5px; line-height: 1.55; color: var(--text); margin: 0 0 12px; }
+  .pw-card-meta { font-size: 11.5px; color: var(--text-muted); margin-bottom: 6px; }
+  .pw-card-countdown { font-size: 11px; color: var(--text-muted); margin-bottom: 14px; }
+  .pw-status-badge { display: inline-block; font-size: 11px; border-radius: 999px; padding: 3px 9px; margin-bottom: 10px; font-weight: 600; }
+  .pw-status-praying { background: rgba(232,179,79,0.12); color: var(--gold); }
+  .pw-status-answered { background: rgba(111,174,127,0.15); color: var(--green); }
+  .pw-update-text { font-size: 12.5px; font-style: italic; color: var(--text-muted); margin-bottom: 10px; border-left: 2px solid var(--gold-soft); padding-left: 8px; }
+  .pw-reactions-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .pw-reaction-btn {
+    display: flex; align-items: center; gap: 5px; background: rgba(232,179,79,0.08);
+    border: 1px solid var(--gold-soft); color: var(--gold); border-radius: 999px;
+    padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif;
+  }
+  .pw-reaction-btn:disabled { opacity: 0.55; cursor: default; }
+  .pw-flicker { animation: pw-btn-flicker 0.4s ease; }
+  .pw-card-bottom-actions { display: flex; gap: 12px; font-size: 12px; color: var(--text-muted); margin-top: auto; }
+  .pw-card-bottom-actions button { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px; font-family: 'Inter', sans-serif; padding: 0; }
+  .pw-card-bottom-actions button:hover { color: var(--gold); }
+  .pw-update-form { display: none; margin-top: 10px; border-top: 1px solid var(--card-edge); padding-top: 10px; }
+  .pw-update-form.open { display: block; }
+  .pw-update-form textarea {
+    width: 100%; background: var(--bg-deep); border: 1px solid var(--card-edge); border-radius: 8px;
+    padding: 8px 10px; font-size: 12.5px; color: var(--text); font-family: 'Inter', sans-serif; resize: vertical; margin-bottom: 8px;
+  }
+  .pw-update-checkbox-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; cursor: pointer; }
+  .pw-update-checkbox-row input { margin: 0; }
+  .pw-update-submit { background: var(--gold); color: #2a1d08; border: none; border-radius: 8px; padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .pw-comments { margin-top: 12px; display: none; border-top: 1px solid var(--card-edge); padding-top: 10px; }
+  .pw-comments.open { display: block; }
+  .pw-comment { font-size: 12.5px; margin-bottom: 8px; line-height: 1.4; }
+  .pw-comment-name { font-weight: 600; color: var(--text); }
+  .pw-comment-form { display: flex; gap: 6px; margin-top: 8px; }
+  .pw-comment-form input { flex: 1; background: var(--bg-deep); border: 1px solid var(--card-edge); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; color: var(--text); font-family: 'Inter', sans-serif; }
+  .pw-comment-form button { background: var(--gold); color: #2a1d08; border: none; border-radius: 8px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .pw-empty, .pw-loading { color: var(--text-muted); font-size: 14px; text-align: center; padding: 40px 20px; grid-column: 1 / -1; }
+  .pw-answered-section { width: 100%; max-width: 900px; margin-bottom: 40px; }
+  .pw-answered-list { display: flex; flex-direction: column; gap: 8px; }
+  .pw-answered-item { background: var(--card); border: 1px solid var(--card-edge); border-radius: 10px; padding: 12px 16px; font-size: 13.5px; display: flex; gap: 8px; align-items: flex-start; }
+  .pw-answered-check { color: var(--green); font-weight: 700; }
+  .pw-subscribe { width: 100%; max-width: 480px; background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--radius); padding: 18px 20px; text-align: center; margin-bottom: 30px; }
+  .pw-subscribe-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .pw-subscribe-note { font-size: 11.5px; color: var(--text-muted); margin-bottom: 12px; }
+  .pw-subscribe-row { display: flex; gap: 8px; }
+  .pw-subscribe-row input { flex: 1; background: var(--bg-deep); border: 1px solid var(--card-edge); border-radius: 8px; padding: 9px 12px; color: var(--text); font-size: 13px; font-family: 'Inter', sans-serif; }
+  .pw-subscribe-row button { background: var(--gold); color: #2a1d08; border: none; border-radius: 8px; padding: 9px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .pw-events { width: 100%; max-width: 900px; margin-bottom: 40px; }
+  .pw-events-list { display: flex; flex-wrap: wrap; gap: 10px; }
+  .pw-event-chip { background: var(--card); border: 1px solid var(--card-edge); border-radius: 10px; padding: 10px 16px; font-size: 13px; }
+  .pw-footer { width: 100%; max-width: 900px; border-top: 1px solid var(--card-edge); padding-top: 24px; margin-top: 10px; font-size: 12.5px; color: var(--text-muted); text-align: center; line-height: 1.8; }
+  .pw-footer a { color: var(--text-muted); text-decoration: underline; cursor: pointer; background: none; border: none; font: inherit; padding: 0; }
+  .pw-footer a:hover { color: var(--gold); }
+  .pw-admin-tabs { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+  .pw-admin-tab { background: transparent; border: 1px solid var(--card-edge); color: var(--text-muted); border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .pw-admin-tab.active { background: var(--gold); color: #2a1d08; border-color: var(--gold); }
+  .pw-admin-panel { width: 100%; max-width: 640px; background: var(--card); border: 1px solid var(--gold-soft); border-radius: var(--radius); padding: 22px; margin-bottom: 30px; display: none; }
+  .pw-admin-title { font-family: 'Fraunces', serif; font-size: 20px; margin: 0 0 4px; }
+  .pw-admin-sub { font-size: 12.5px; color: var(--text-muted); margin: 0 0 18px; }
+  .pw-admin-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 14px 0; border-top: 1px solid var(--card-edge); }
+  .pw-admin-item:first-of-type { border-top: none; }
+  .pw-admin-item-text { font-size: 14px; line-height: 1.5; }
+  .pw-admin-item-meta { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+  .pw-admin-item-tag { display: inline-block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 4px; margin-right: 6px; font-weight: 600; }
+  .pw-tag-public { background: rgba(232,179,79,0.15); color: var(--gold); }
+  .pw-tag-private { background: rgba(154,160,196,0.15); color: var(--text-muted); }
+  .pw-admin-actions { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+  .pw-admin-actions button { border: none; border-radius: 7px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .pw-approve { background: var(--gold); color: #2a1d08; }
+  .pw-reject { background: rgba(201,106,90,0.15); color: var(--danger); }
+  .pw-month-group { margin-bottom: 6px; }
+  .pw-month-heading { font-family: 'Fraunces', serif; font-size: 14px; color: var(--gold); margin: 20px 0 4px; padding-top: 10px; border-top: 1px solid var(--card-edge); }
+  .pw-month-group:first-of-type .pw-month-heading { border-top: none; margin-top: 0; padding-top: 0; }
+  .pw-toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--card); border: 1px solid var(--gold-soft); color: var(--text);
+    padding: 10px 18px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease; z-index: 100;
+  }
+  .pw-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+
+<div id="church-toast"></div>
+
+<div id="church-confirm-overlay">
+  <div id="church-confirm-box">
+    <div id="church-confirm-message"></div>
+    <div id="church-confirm-actions">
+      <button id="church-confirm-yes">Yes</button>
+      <button id="church-confirm-no">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="church-admin-modal-overlay">
+  <div id="church-admin-modal-box">
+    <div id="church-admin-modal-title">Prayer Team Login</div>
+    <p id="church-admin-modal-error"></p>
+    <input type="password" id="church-admin-modal-input" placeholder="Enter password" autocomplete="off">
+    <div id="church-admin-modal-actions">
+      <button id="church-admin-modal-submit">Log In</button>
+      <button id="church-admin-modal-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.ChurchAdmin = {
+    PASSWORD: 'prayerteam2026',
+    authenticated: false,
+    expireAt: 0,
+    _pendingCallback: null,
+    check: function () {
+      if (this.authenticated && Date.now() > this.expireAt) this.authenticated = false;
+      return this.authenticated;
+    },
+    grant: function () {
+      this.authenticated = true;
+      this.expireAt = Date.now() + 5 * 60 * 1000;
+      try { window.storage.set('adminSessionExpiry', String(this.expireAt), false); } catch (e) {}
+    },
+    changePassword: async function (oldPw, newPw) {
+      if (oldPw !== this.PASSWORD) return { ok: false, reason: 'Current password is incorrect.' };
+      if (!newPw || newPw.length < 6) return { ok: false, reason: 'New password must be at least 6 characters.' };
+      this.PASSWORD = newPw;
+      try {
+        await window.storage.set('adminPassword', newPw, true);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, reason: 'Could not save the new password. Please try again.' };
+      }
+    },
+    requireAuth: function (onSuccess) {
+      if (this.check()) { onSuccess(); return; }
+      this._pendingCallback = onSuccess;
+      var overlay = document.getElementById('church-admin-modal-overlay');
+      var input = document.getElementById('church-admin-modal-input');
+      var error = document.getElementById('church-admin-modal-error');
+      error.textContent = '';
+      input.value = '';
+      overlay.classList.add('open');
+      setTimeout(function () { input.focus(); }, 50);
+    }
+  };
+
+  (function () {
+    var overlay = document.getElementById('church-admin-modal-overlay');
+    var input = document.getElementById('church-admin-modal-input');
+    var error = document.getElementById('church-admin-modal-error');
+    var submitBtn = document.getElementById('church-admin-modal-submit');
+    var cancelBtn = document.getElementById('church-admin-modal-cancel');
+
+    function attempt() {
+      if (input.value === window.ChurchAdmin.PASSWORD) {
+        window.ChurchAdmin.grant();
+        overlay.classList.remove('open');
+        var cb = window.ChurchAdmin._pendingCallback;
+        window.ChurchAdmin._pendingCallback = null;
+        if (cb) cb();
+      } else {
+        error.textContent = 'Incorrect password. Please try again.';
+        input.value = '';
+        input.focus();
+      }
+    }
+    submitBtn.addEventListener('click', attempt);
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') attempt(); });
+    cancelBtn.addEventListener('click', function () {
+      overlay.classList.remove('open');
+      window.ChurchAdmin._pendingCallback = null;
+    });
+  })();
+
+  (async function () {
+    try {
+      var pwRes = await window.storage.get('adminPassword', true);
+      if (pwRes && pwRes.value) window.ChurchAdmin.PASSWORD = pwRes.value;
+    } catch (e) {}
+    try {
+      var sessRes = await window.storage.get('adminSessionExpiry', false);
+      var exp = sessRes && sessRes.value ? parseInt(sessRes.value, 10) : 0;
+      if (exp && Date.now() < exp) {
+        window.ChurchAdmin.authenticated = true;
+        window.ChurchAdmin.expireAt = exp;
+      }
+    } catch (e) {}
+  })();
+
+  window.churchToast = function (msg) {
+    var el = document.getElementById('church-toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(function () { el.classList.remove('show'); }, 3000);
+  };
+
+  window.churchConfirm = function (message, onYes) {
+    var overlay = document.getElementById('church-confirm-overlay');
+    var msgEl = document.getElementById('church-confirm-message');
+    var yesBtn = document.getElementById('church-confirm-yes');
+    var noBtn = document.getElementById('church-confirm-no');
+    msgEl.textContent = message;
+    overlay.classList.add('open');
+    function cleanup() {
+      overlay.classList.remove('open');
+      yesBtn.removeEventListener('click', onYesClick);
+      noBtn.removeEventListener('click', onNoClick);
+    }
+    function onYesClick() { cleanup(); onYes(); }
+    function onNoClick() { cleanup(); }
+    yesBtn.addEventListener('click', onYesClick);
+    noBtn.addEventListener('click', onNoClick);
+  };
+
+  window.addEventListener('load', function () {
+    var params = new URLSearchParams(window.location.search);
+    var openId = params.get('open');
+    if (openId) {
+      var btn = document.getElementById(openId);
+      if (btn) setTimeout(function () { btn.click(); }, 100);
+    }
+  });
+</script>
+
+<div class="shared-nav">
+  <div class="shared-nav-brand">Grace Church</div>
+  <div class="shared-nav-links">
+    <a href="home.html">Home</a><a href="about.html">About</a><a href="prayer_wall.html" class="active">Prayer Wall</a><a href="events.html">Events</a><a href="ministries.html">Ministries</a><a href="give.html">Give</a><a href="contact.html">Contact</a><a href="hymnal.html">Hymnal</a><a href="portal.html">Prayer Team</a>
+  </div>
+</div>
+
+<div id="page-prayer" class="site-page">
+
+
+<div id="prayer-wall-root">
+  <div class="pw-topbar">
+    <button class="pw-theme-toggle" id="pw-theme-toggle">Dark</button>
+  </div>
+
+  <div class="pw-hero">
+    <svg class="pw-hero-bg" viewBox="0 0 700 220" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="pwGlow1" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="var(--gold)" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="var(--gold)" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <circle cx="120" cy="60" r="80" fill="url(#pwGlow1)"/>
+      <circle cx="560" cy="100" r="100" fill="url(#pwGlow1)"/>
+      <circle cx="350" cy="30" r="60" fill="url(#pwGlow1)"/>
+    </svg>
+    <div class="pw-hero-content">
+      <div class="pw-eyebrow">Church Prayer Wall</div>
+      <h1 class="pw-title">Church Prayer Wall</h1>
+      <p class="pw-verse" id="pw-hero-verse"></p>
+      <div class="pw-verse-ref" id="pw-hero-verse-ref"></div>
+      <p class="pw-hero-sub">Every prayer matters. Light a candle, share a request, and pray for someone today.</p>
+      <div class="pw-stats" id="pw-stats"></div>
+    </div>
+  </div>
+
+  <div class="pw-encouragement">
+    <div class="pw-encouragement-title">Today's Encouragement</div>
+    <div class="pw-encouragement-text" id="pw-encouragement-text"></div>
+  </div>
+
+  <div class="pw-toolbar">
+    <input type="text" class="pw-search" id="pw-search" placeholder="Search prayers...">
+    <select class="pw-sort-select" id="pw-sort-select">
+      <option value="recent">Sort: Recent</option>
+      <option value="most-prayed">Sort: Most Prayed</option>
+    </select>
+  </div>
+  <div class="pw-filter-row" id="pw-filter-row"></div>
+
+  <div class="pw-most-prayed" id="pw-most-prayed"></div>
+  <div class="pw-flags-row" id="pw-flags-row"></div>
+
+  <div class="pw-actions">
+    <button class="pw-btn pw-btn-primary" id="pw-open-form">Submit a prayer request</button>
+    <button class="pw-btn pw-btn-ghost" id="pw-toggle-admin">Prayer team login</button>
+  </div>
+
+  <div class="pw-form-wrap" id="pw-form-wrap">
+    <div id="pw-form-fields">
+      <label for="pw-name">Your name (optional)</label>
+      <input type="text" id="pw-name" placeholder="Leave blank to stay anonymous">
+
+      <label for="pw-text">Your request</label>
+      <textarea id="pw-text" rows="4" placeholder="What would you like prayer for?"></textarea>
+
+      <label for="pw-category">Category</label>
+      <select id="pw-category"></select>
+
+      <label for="pw-country">Praying from (optional)</label>
+      <select id="pw-country"></select>
+
+      <label>Visibility</label>
+      <div class="pw-visibility">
+        <button type="button" class="pw-vis-btn active" data-vis="public">Public — show on the wall</button>
+        <button type="button" class="pw-vis-btn" data-vis="private">Private — prayer team only</button>
+      </div>
+      <p class="pw-visibility-note" id="pw-vis-note">Public requests are reviewed by the prayer team before appearing on the wall, and stay visible for 24 hours.</p>
+
+      <div class="pw-form-submit-row">
+        <button class="pw-btn pw-btn-primary" id="pw-submit">Send request</button>
+        <button class="pw-btn pw-btn-ghost" id="pw-cancel">Cancel</button>
+      </div>
+    </div>
+    <div class="pw-thankyou" id="pw-thankyou">
+      <div class="pw-thankyou-title">Thank you</div>
+      <p>Your prayer has been added.</p>
+      <button class="pw-btn pw-btn-ghost" id="pw-thankyou-close">Close</button>
+    </div>
+  </div>
+
+  <div class="pw-login-wrap" id="pw-login-wrap">
+    <label for="pw-password">Prayer team password</label>
+    <input type="password" id="pw-password" placeholder="Enter password" autocomplete="off">
+    <p class="pw-login-error" id="pw-login-error"></p>
+    <div class="pw-form-submit-row">
+      <button class="pw-btn pw-btn-primary" id="pw-login-submit">Log in</button>
+      <button class="pw-btn pw-btn-ghost" id="pw-login-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <div class="pw-section-title">The Wall</div>
+  <div id="pw-grid-wrap" class="pw-grid"><div class="pw-loading">Lighting the wall...</div></div>
+
+  <div class="pw-answered-section">
+    <div class="pw-section-title">Praise Reports</div>
+    <div class="pw-answered-list" id="pw-answered-list"></div>
+  </div>
+
+  <div class="pw-subscribe">
+    <div class="pw-subscribe-title">Daily Prayer Reminder</div>
+    <div class="pw-subscribe-note">Get one prayer to carry with you each morning. (Prototype only -- connect a real email service once this is deployed for it to actually send.)</div>
+    <div class="pw-subscribe-row">
+      <input type="email" id="pw-subscribe-email" placeholder="you@example.com">
+      <button id="pw-subscribe-btn">Subscribe</button>
+    </div>
+  </div>
+
+  <div class="pw-events">
+    <div class="pw-section-title">Upcoming Events</div>
+    <div class="pw-events-list">
+      <div class="pw-event-chip">Sabbath Service -- Saturday 9:00 AM</div>
+      <div class="pw-event-chip">Youth Fellowship -- Fri 6:30 PM</div>
+      <div class="pw-event-chip">Prayer Night -- Wed 7:00 PM</div>
+      <div class="pw-event-chip">Bible Study -- Tue 6:00 PM</div>
+    </div>
+  </div>
+
+  <div class="pw-admin-panel" id="pw-admin-panel">
+    <div class="pw-admin-tabs">
+      <button class="pw-admin-tab active" data-tab="queue">Moderation queue</button>
+      <button class="pw-admin-tab" data-tab="private">Private requests</button>
+      <button class="pw-admin-tab" data-tab="reported">Reported</button>
+    </div>
+    <div id="pw-admin-content"></div>
+  </div>
+
+  <div class="pw-footer">
+    <div>Need someone to talk to? Contact the prayer team</div>
+    <div>prayer@church.org -- Church Address, Your Town</div>
+    <div>Sabbath Service Saturday 9:00 AM</div>
+  </div>
+
+  <button class="pw-floating-btn" id="pw-floating-btn">+ Request Prayer</button>
+  <div class="pw-toast" id="pw-toast"></div>
+</div>
+
+<script>
+(function () {
+  const root = document.getElementById('prayer-wall-root');
+  const grid = document.getElementById('pw-grid-wrap');
+  const formWrap = document.getElementById('pw-form-wrap');
+  const formFields = document.getElementById('pw-form-fields');
+  const thankYou = document.getElementById('pw-thankyou');
+  const openFormBtn = document.getElementById('pw-open-form');
+  const floatingBtn = document.getElementById('pw-floating-btn');
+  const cancelBtn = document.getElementById('pw-cancel');
+  const submitBtn = document.getElementById('pw-submit');
+  const nameInput = document.getElementById('pw-name');
+  const textInput = document.getElementById('pw-text');
+  const categorySelect = document.getElementById('pw-category');
+  const countrySelect = document.getElementById('pw-country');
+  const visBtns = document.querySelectorAll('.pw-vis-btn');
+  const visNote = document.getElementById('pw-vis-note');
+  const adminToggleBtn = document.getElementById('pw-toggle-admin');
+  const adminPanel = document.getElementById('pw-admin-panel');
+  const searchInput = document.getElementById('pw-search');
+  const sortSelect = document.getElementById('pw-sort-select');
+  const filterRow = document.getElementById('pw-filter-row');
+  const themeToggle = document.getElementById('pw-theme-toggle');
+  const toast = document.getElementById('pw-toast');
+
+  const CATEGORIES = [
+    { key: 'healing', emoji: '', label: 'Healing' },
+    { key: 'exams', emoji: '', label: 'Exams' },
+    { key: 'family', emoji: '', label: 'Family' },
+    { key: 'work', emoji: '', label: 'Work' },
+    { key: 'financial', emoji: '', label: 'Financial' },
+    { key: 'travel', emoji: '', label: 'Travel' },
+    { key: 'home', emoji: '', label: 'Home' },
+    { key: 'thanksgiving', emoji: '', label: 'Thanksgiving' },
+    { key: 'grief', emoji: '', label: 'Grief' },
+    { key: 'world', emoji: '', label: 'World Events' }
+  ];
+  const COUNTRIES = [
+    { flag: '', label: 'Prefer not to say' },
+    { flag: '', label: 'Kenya' },
+    { flag: '', label: 'USA' },
+    { flag: '', label: 'UK' },
+    { flag: '', label: 'Nigeria' },
+    { flag: '', label: 'Other' }
+  ];
+  const VERSES = [
+    { text: 'Be careful for nothing; but in every thing by prayer and supplication let your requests be made known unto God.', ref: 'Philippians 4:6' },
+    { text: 'Cast thy burden upon the LORD, and he shall sustain thee.', ref: 'Psalm 55:22' },
+    { text: 'The prayer of a righteous man availeth much.', ref: 'James 5:16' },
+    { text: 'Come unto me, all ye that labour and are heavy laden, and I will give you rest.', ref: 'Matthew 11:28' },
+    { text: 'The LORD is nigh unto them that are of a broken heart.', ref: 'Psalm 34:18' },
+    { text: 'Be still, and know that I am God.', ref: 'Psalm 46:10' },
+    { text: 'Bear ye one another\u2019s burdens, and so fulfil the law of Christ.', ref: 'Galatians 6:2' }
+  ];
+  const ENCOURAGEMENTS = [
+    'God hears every prayer. Even when answers take time, His love never changes.',
+    'You are not carrying this alone -- someone on this wall is praying for you right now.',
+    'A small prayer, honestly prayed, is never wasted.',
+    'Rest today. The One who holds tomorrow already knows what you need.',
+    'Someone you have never met just prayed for a stranger here. That was worship.',
+    'Peace is not the absence of struggle -- it is knowing you are not facing it alone.',
+    'Whatever today holds, you are seen, you are known, and you are prayed for.'
+  ];
+
+  function dayIndex(len) {
+    const start = new Date(new Date().getFullYear(), 0, 0);
+    const diff = Date.now() - start.getTime();
+    const day = Math.floor(diff / (1000 * 60 * 60 * 24));
+    return day % len;
+  }
+
+  const PUBLIC_EXPIRY_MS = 24 * 60 * 60 * 1000;
+  const ADMIN_PASSWORD = 'prayerteam2026';
+  const SESSION_LENGTH_MS = 5 * 60 * 1000;
+
+  let requests = [];
+  let reactedKeys = [];
+  let subscribers = [];
+  let visibility = 'public';
+  let adminOpen = false;
+  let adminTab = 'queue';
+  let adminAuthenticated = false;
+  let sessionExpiryTimeout;
+  let activeCategoryFilter = 'all';
+  let searchTerm = '';
+  let sortMode = 'recent';
+  let theme = 'dark';
+
+  const flameSVG = '<svg viewBox="0 0 46 60" xmlns="http://www.w3.org/2000/svg"><rect x="18" y="42" width="10" height="16" rx="2" fill="#3a3320"/><rect x="15" y="40" width="16" height="4" rx="1" fill="#4a4128"/><g class="flame-body"><path d="M23 6C15 16 12 24 12 31C12 40 17 46 23 46C29 46 34 40 34 31C34 24 31 16 23 6Z" fill="var(--ember)"/><path d="M23 16C18 23 16 28 16 32C16 38 19 42 23 42C27 42 30 38 30 32C30 28 28 23 23 16Z" fill="var(--gold)"/><path d="M23 26C20 30 19 33 19 35C19 38 21 40 23 40C25 40 27 38 27 35C27 33 26 30 23 26Z" fill="#fff6df"/></g></svg>';
+
+  function delay(ms) { return new Promise(function(res) { setTimeout(res, ms); }); }
+  async function withRetry(fn, attempts) {
+    attempts = attempts || 5;
+    var lastErr;
+    for (var i = 0; i < attempts; i++) {
+      try { await fn(); return true; }
+      catch (e) { lastErr = e; if (i < attempts - 1) await delay(600 * (i + 1)); }
+    }
+    console.error('Storage save failed after retries', lastErr);
+    return false;
+  }
+
+  var saveChain = Promise.resolve();
+  function saveRequests() {
+    saveChain = saveChain.then(async function () {
+      var ok = await withRetry(async function () { await window.storage.set('requests', JSON.stringify(requests), true); });
+      if (!ok) showToast('Having trouble saving -- please try again in a moment.');
+    });
+    return saveChain;
+  }
+  async function saveReactedKeys() {
+    await withRetry(async function () { await window.storage.set('reactedKeys', JSON.stringify(reactedKeys), false); });
+  }
+  async function saveSubscribers() {
+    await withRetry(async function () { await window.storage.set('subscribers', JSON.stringify(subscribers), true); });
+  }
+  async function saveTheme() {
+    await withRetry(async function () { await window.storage.set('themePref', theme, false); });
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(function () { toast.classList.remove('show'); }, 3000);
+  }
+
+  function seedRequests() {
+    var now = Date.now();
+    return [
+      { id: 'seed-1', name: 'Marta', text: 'Healing and peace for my mother as she recovers from surgery this week.', category: 'healing', country: 'Kenya', visibility: 'public', status: 'approved', reactions: { praying: 6, amen: 2, standing: 1 }, comments: [], prayerStatus: 'praying', updateText: '', reported: false, createdAt: now - 1000 * 60 * 60 * 5 },
+      { id: 'seed-2', name: 'Anonymous', text: 'Strength for our family as we navigate a difficult season together.', category: 'family', country: 'USA', visibility: 'public', status: 'approved', reactions: { praying: 3, amen: 1, standing: 0 }, comments: [], prayerStatus: 'praying', updateText: '', reported: false, createdAt: now - 1000 * 60 * 60 * 10 },
+      { id: 'seed-3', name: 'James', text: 'Wisdom for a big decision at work I need to make soon.', category: 'work', country: 'UK', visibility: 'public', status: 'approved', reactions: { praying: 1, amen: 0, standing: 0 }, comments: [], prayerStatus: 'praying', updateText: '', reported: false, createdAt: now - 1000 * 60 * 30 },
+      { id: 'seed-4', name: 'Elkanah', text: 'Please pray that I pass my final exams this semester.', category: 'exams', country: 'Kenya', visibility: 'public', status: 'approved', reactions: { praying: 12, amen: 3, standing: 2 }, comments: [], prayerStatus: 'answered', updateText: 'Thank you everyone. My exams went well!', reported: false, createdAt: now - 1000 * 60 * 60 * 20 }
+    ];
+  }
+
+  function normalizeRequest(r) {
+    var changed = false;
+    if (!r.reactions || typeof r.reactions !== 'object') {
+      var legacyCount = typeof r.prayingCount === 'number' ? r.prayingCount : 0;
+      r.reactions = { praying: legacyCount, amen: 0, standing: 0 };
+      changed = true;
+    }
+    if (typeof r.reactions.praying !== 'number') { r.reactions.praying = 0; changed = true; }
+    if (typeof r.reactions.amen !== 'number') { r.reactions.amen = 0; changed = true; }
+    if (typeof r.reactions.standing !== 'number') { r.reactions.standing = 0; changed = true; }
+    if (!Array.isArray(r.comments)) { r.comments = []; changed = true; }
+    if (!r.prayerStatus) { r.prayerStatus = 'praying'; changed = true; }
+    if (typeof r.updateText !== 'string') { r.updateText = ''; changed = true; }
+    if (typeof r.reported !== 'boolean') { r.reported = false; changed = true; }
+    if (!r.category) { r.category = 'thanksgiving'; changed = true; }
+    if (typeof r.country !== 'string') { r.country = ''; changed = true; }
+    if (changed) normalizeRequest.didMigrate = true;
+    return r;
+  }
+
+  async function loadRequests() {
+    var neededSeed = false;
+    normalizeRequest.didMigrate = false;
+    try {
+      var res = await window.storage.get('requests', true);
+      requests = res && res.value ? JSON.parse(res.value) : [];
+    } catch (e) {
+      requests = [];
+      neededSeed = true;
+    }
+    requests = requests.map(normalizeRequest);
+    if (neededSeed || normalizeRequest.didMigrate) {
+      await saveRequests();
+    }
+  }
+  async function loadReactedKeys() {
+    try { var res = await window.storage.get('reactedKeys', false); reactedKeys = res && res.value ? JSON.parse(res.value) : []; }
+    catch (e) { reactedKeys = []; }
+  }
+  async function loadSubscribers() {
+    try { var res = await window.storage.get('subscribers', true); subscribers = res && res.value ? JSON.parse(res.value) : []; }
+    catch (e) { subscribers = []; }
+  }
+  async function loadTheme() {
+    try { var res = await window.storage.get('themePref', false); theme = res && res.value ? res.value : 'dark'; }
+    catch (e) { theme = 'dark'; }
+    applyTheme();
+  }
+  function applyTheme() {
+    if (theme === 'light') { root.setAttribute('data-theme', 'light'); themeToggle.textContent = 'Light'; }
+    else { root.removeAttribute('data-theme'); themeToggle.textContent = 'Dark'; }
+  }
+  themeToggle.addEventListener('click', function () {
+    theme = theme === 'light' ? 'dark' : 'light';
+    applyTheme();
+    saveTheme();
+  });
+
+  function timeAgo(ts) {
+    var s = Math.floor((Date.now() - ts) / 1000);
+    if (s < 60) return 'just now';
+    var m = Math.floor(s / 60); if (m < 60) return m + (m === 1 ? ' minute ago' : ' minutes ago');
+    var h = Math.floor(m / 60); if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+    var d = Math.floor(h / 24); if (d < 30) return d + (d === 1 ? ' day ago' : ' days ago');
+    var mo = Math.floor(d / 30); return mo + (mo === 1 ? ' month ago' : ' months ago');
+  }
+  function monthYearLabel(ts) { return new Date(ts).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); }
+  function escapeHtml(str) { var d = document.createElement('div'); d.textContent = str || ''; return d.innerHTML; }
+  function categoryInfo(key) {
+    for (var i = 0; i < CATEGORIES.length; i++) { if (CATEGORIES[i].key === key) return CATEGORIES[i]; }
+    return { emoji: '', label: 'General' };
+  }
+  function totalReactions(r) { return (r.reactions.praying || 0) + (r.reactions.amen || 0) + (r.reactions.standing || 0); }
+
+  function populateSelects() {
+    categorySelect.innerHTML = CATEGORIES.map(function(c) { return '<option value="' + c.key + '">' + c.label + '</option>'; }).join('');
+    countrySelect.innerHTML = COUNTRIES.map(function(c) { return '<option value="' + c.label + '">' + c.label + '</option>'; }).join('');
+    var chips = ['all'].concat(CATEGORIES.map(function(c){return c.key;}));
+    filterRow.innerHTML = chips.map(function(key) {
+      var label = key === 'all' ? 'All' : categoryInfo(key).label;
+      return '<button class="pw-filter-chip ' + (key === 'all' ? 'active' : '') + '" data-cat="' + key + '">' + label + '</button>';
+    }).join('');
+    filterRow.querySelectorAll('.pw-filter-chip').forEach(function(chip) {
+      chip.addEventListener('click', function () {
+        activeCategoryFilter = chip.getAttribute('data-cat');
+        filterRow.querySelectorAll('.pw-filter-chip').forEach(function(c) { c.classList.toggle('active', c === chip); });
+        render();
+      });
+    });
+  }
+
+  function setHeroContent() {
+    var v = VERSES[dayIndex(VERSES.length)];
+    document.getElementById('pw-hero-verse').textContent = '"' + v.text + '"';
+    document.getElementById('pw-hero-verse-ref').textContent = v.ref;
+    document.getElementById('pw-encouragement-text').textContent = ENCOURAGEMENTS[dayIndex(ENCOURAGEMENTS.length)];
+  }
+
+  function renderStats() {
+    var now = Date.now();
+    var active = requests.filter(function(r) { return r.visibility === 'public' && r.status === 'approved' && (now - r.createdAt) < PUBLIC_EXPIRY_MS; });
+    var totalPrayers = requests.reduce(function(sum, r) { return sum + totalReactions(r); }, 0);
+    var today = requests.filter(function(r) { return (now - r.createdAt) < PUBLIC_EXPIRY_MS; }).reduce(function(sum, r) { return sum + totalReactions(r); }, 0);
+    document.getElementById('pw-stats').innerHTML =
+      '<div class="pw-stat"><div class="pw-stat-num">' + active.length + '</div><div class="pw-stat-label">Active Requests</div></div>' +
+      '<div class="pw-stat"><div class="pw-stat-num">' + today + '</div><div class="pw-stat-label">Praying Today</div></div>' +
+      '<div class="pw-stat"><div class="pw-stat-num">' + totalPrayers + '</div><div class="pw-stat-label">Total Prayers Offered</div></div>';
+  }
+
+  function renderMostPrayed(activeList) {
+    var top = activeList.slice().sort(function(a, b) { return totalReactions(b) - totalReactions(a); }).slice(0, 3);
+    var el = document.getElementById('pw-most-prayed');
+    if (top.length === 0) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="pw-section-title" style="margin-top:0;">Most Prayed Today</div><div class="pw-most-prayed-list">' +
+      top.map(function(r) {
+        var snippet = escapeHtml(r.text.slice(0, 48)) + (r.text.length > 48 ? '...' : '');
+        return '<div class="pw-most-prayed-item"><span>' + snippet + '</span><span>' + totalReactions(r) + '</span></div>';
+      }).join('') + '</div>';
+  }
+
+  function renderFlags(activeList) {
+    var counts = {};
+    activeList.forEach(function(r) { if (r.country) counts[r.country] = (counts[r.country] || 0) + 1; });
+    var el = document.getElementById('pw-flags-row');
+    var keys = Object.keys(counts);
+    if (keys.length === 0) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="pw-section-title" style="margin-top:0;width:100%;">Praying From</div>' +
+      keys.map(function(k) { return '<div class="pw-flag-pill">' + escapeHtml(k) + ' - ' + counts[k] + '</div>'; }).join('');
+  }
+
+  function renderAnswered() {
+    var answered = requests.filter(function(r) { return r.visibility === 'public' && r.status === 'approved' && r.prayerStatus === 'answered'; });
+    var el = document.getElementById('pw-answered-list');
+    if (answered.length === 0) { el.innerHTML = '<div class="pw-empty">No praise reports yet.</div>'; return; }
+    el.innerHTML = answered.map(function(r) {
+      return '<div class="pw-answered-item"><span class="pw-answered-check">&#10003;</span><span>' + escapeHtml(r.updateText || r.text) + '</span></div>';
+    }).join('');
+  }
+
+  function render() {
+    var now = Date.now();
+    var active = requests.filter(function(r) { return r.visibility === 'public' && r.status === 'approved' && (now - r.createdAt) < PUBLIC_EXPIRY_MS; });
+
+    renderStats();
+    renderMostPrayed(active);
+    renderFlags(active);
+    renderAnswered();
+
+    if (activeCategoryFilter !== 'all') active = active.filter(function(r) { return r.category === activeCategoryFilter; });
+    if (searchTerm.trim()) {
+      var t = searchTerm.trim().toLowerCase();
+      active = active.filter(function(r) {
+        return r.text.toLowerCase().indexOf(t) !== -1 ||
+          (r.name || 'anonymous').toLowerCase().indexOf(t) !== -1 ||
+          categoryInfo(r.category).label.toLowerCase().indexOf(t) !== -1;
+      });
+    }
+    active = active.slice().sort(function(a, b) { return sortMode === 'most-prayed' ? totalReactions(b) - totalReactions(a) : b.createdAt - a.createdAt; });
+
+    if (active.length === 0) {
+      grid.innerHTML = '<div class="pw-empty">No requests match right now. Be the first to light one, or try a different filter.</div>';
+      return;
+    }
+
+    grid.innerHTML = active.map(function(r) {
+      var cat = categoryInfo(r.category);
+      var msLeft = PUBLIC_EXPIRY_MS - (now - r.createdAt);
+      var hLeft = Math.floor(msLeft / (60 * 60 * 1000));
+      var mLeft = Math.floor((msLeft % (60 * 60 * 1000)) / (60 * 1000));
+      var flameCount = Math.min(r.reactions.praying || 0, 10);
+      var flames = '';
+      for (var i = 0; i < Math.max(flameCount, 1); i++) { flames += '&#128367; '; }
+      var commentsHtml = (r.comments || []).map(function(c) {
+        return '<div class="pw-comment"><span class="pw-comment-name">' + escapeHtml(c.name || 'Anonymous') + ':</span> ' + escapeHtml(c.text) + '</div>';
+      }).join('');
+      return (
+        '<div class="pw-card" data-id="' + r.id + '">' +
+          '<div class="pw-card-top">' +
+            '<span class="pw-category-badge">' + cat.label + '</span>' +
+            '<div class="pw-card-icons">' +
+              '<button class="pw-icon-btn pw-share-btn" title="Share">Share</button>' +
+              '<button class="pw-icon-btn pw-report-btn" title="Report">Report</button>' +
+            '</div>' +
+          '</div>' +
+          '<span class="pw-status-badge ' + (r.prayerStatus === 'answered' ? 'pw-status-answered' : 'pw-status-praying') + '">' + (r.prayerStatus === 'answered' ? 'Answered Prayer' : 'Still Praying') + '</span>' +
+          (r.updateText ? '<div class="pw-update-text">Update: ' + escapeHtml(r.updateText) + '</div>' : '') +
+          '<div class="pw-flames-row">' + flames + '</div>' +
+          '<div class="pw-flames-count">' + totalReactions(r) + ' people are praying</div>' +
+          '<p class="pw-card-text">' + escapeHtml(r.text) + '</p>' +
+          '<div class="pw-card-meta">' + escapeHtml(r.name || 'Anonymous') + ' - ' + timeAgo(r.createdAt) + (r.country ? ' - ' + escapeHtml(r.country) : '') + '</div>' +
+          '<div class="pw-card-countdown">Visible for ' + hLeft + 'h ' + mLeft + 'm remaining</div>' +
+          '<div class="pw-reactions-row">' +
+            '<button class="pw-reaction-btn" data-type="praying" ' + (reactedKeys.indexOf(r.id + ':praying') !== -1 ? 'disabled' : '') + '>Praying - ' + (r.reactions.praying || 0) + '</button>' +
+            '<button class="pw-reaction-btn" data-type="amen" ' + (reactedKeys.indexOf(r.id + ':amen') !== -1 ? 'disabled' : '') + '>Amen - ' + (r.reactions.amen || 0) + '</button>' +
+            '<button class="pw-reaction-btn" data-type="standing" ' + (reactedKeys.indexOf(r.id + ':standing') !== -1 ? 'disabled' : '') + '>Standing with you - ' + (r.reactions.standing || 0) + '</button>' +
+          '</div>' +
+          '<div class="pw-card-bottom-actions">' +
+            '<button class="pw-comment-toggle">Comments (' + (r.comments || []).length + ')</button>' +
+            '<button class="pw-update-toggle">Share an update</button>' +
+          '</div>' +
+          '<div class="pw-update-form" id="update-form-' + r.id + '">' +
+            '<textarea rows="2" placeholder="Let others know how this is going..." class="pw-update-text-input"></textarea>' +
+            '<label class="pw-update-checkbox-row"><input type="checkbox" class="pw-update-answered-check">This prayer has been answered</label>' +
+            '<button class="pw-update-submit">Post Update</button>' +
+          '</div>' +
+          '<div class="pw-comments" id="comments-' + r.id + '">' +
+            (commentsHtml || '<div class="pw-comment" style="color:var(--text-muted);">No comments yet.</div>') +
+            '<div class="pw-comment-form">' +
+              '<input type="text" placeholder="Your name" class="pw-comment-name-input">' +
+              '<input type="text" placeholder="Write an encouragement..." class="pw-comment-text-input">' +
+              '<button class="pw-comment-submit">Post</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    wireCardEvents();
+  }
+
+  function wireCardEvents() {
+    grid.querySelectorAll('.pw-card').forEach(function(card) {
+      var id = card.getAttribute('data-id');
+      var r = requests.find(function(x) { return x.id === id; });
+      if (!r) return;
+
+      card.querySelectorAll('.pw-reaction-btn').forEach(function(btn) {
+        btn.addEventListener('click', function () { react(id, btn.getAttribute('data-type'), btn); });
+      });
+      card.querySelector('.pw-share-btn').addEventListener('click', function () { shareRequest(r); });
+      card.querySelector('.pw-report-btn').addEventListener('click', function () { reportRequest(id); });
+      var toggle = card.querySelector('.pw-comment-toggle');
+      var commentsEl = card.querySelector('.pw-comments');
+      toggle.addEventListener('click', function () { commentsEl.classList.toggle('open'); });
+      card.querySelector('.pw-comment-submit').addEventListener('click', function () {
+        var nameEl = card.querySelector('.pw-comment-name-input');
+        var textEl = card.querySelector('.pw-comment-text-input');
+        addComment(id, nameEl.value.trim(), textEl.value.trim());
+        nameEl.value = ''; textEl.value = '';
+      });
+
+      var updateToggle = card.querySelector('.pw-update-toggle');
+      var updateForm = card.querySelector('.pw-update-form');
+      updateToggle.addEventListener('click', function () { updateForm.classList.toggle('open'); });
+      card.querySelector('.pw-update-submit').addEventListener('click', function () {
+        var textEl = card.querySelector('.pw-update-text-input');
+        var checkEl = card.querySelector('.pw-update-answered-check');
+        postUpdate(id, textEl.value.trim(), checkEl.checked);
+      });
+    });
+  }
+
+  async function postUpdate(id, text, markAnswered) {
+    if (!text && !markAnswered) return;
+    var r = requests.find(function(x) { return x.id === id; });
+    if (!r) return;
+    if (text) r.updateText = text;
+    if (markAnswered) r.prayerStatus = 'answered';
+    render();
+    await saveRequests();
+    showToast(markAnswered ? 'Marked as answered — thank you for sharing!' : 'Update posted.');
+  }
+
+  async function react(id, type, btnEl) {
+    var key = id + ':' + type;
+    if (reactedKeys.indexOf(key) !== -1) return;
+    var r = requests.find(function(x) { return x.id === id; });
+    if (!r) return;
+    r.reactions[type] = (r.reactions[type] || 0) + 1;
+    reactedKeys.push(key);
+    if (btnEl) btnEl.classList.add('pw-flicker');
+    render();
+    await saveRequests();
+    await saveReactedKeys();
+  }
+
+  function shareRequest(r) {
+    var text = 'Prayer request: "' + r.text + '" -- join in praying on the Church Prayer Wall.';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { showToast('Copied to clipboard!'); }).catch(function () { showToast('Could not copy -- please copy manually.'); });
+    } else {
+      showToast('Copy not supported in this browser.');
+    }
+  }
+
+  async function reportRequest(id) {
+    var r = requests.find(function(x) { return x.id === id; });
+    if (!r) return;
+    window.churchConfirm('Report this request as inappropriate? It will be hidden from the wall until the prayer team reviews it.', async function () {
+      r.reported = true;
+      render();
+      await saveRequests();
+      showToast('Reported. The prayer team will review it.');
+    });
+  }
+
+  async function addComment(id, name, text) {
+    if (!text) return;
+    var r = requests.find(function(x) { return x.id === id; });
+    if (!r) return;
+    r.comments = r.comments || [];
+    r.comments.push({ id: 'c-' + Date.now(), name: name || 'Anonymous', text: text, createdAt: Date.now() });
+    render();
+    await saveRequests();
+  }
+
+  openFormBtn.addEventListener('click', openForm);
+  floatingBtn.addEventListener('click', openForm);
+  function openForm() {
+    formWrap.classList.add('open');
+    formFields.style.display = 'block';
+    thankYou.classList.remove('show');
+    openFormBtn.style.display = 'none';
+    formWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  cancelBtn.addEventListener('click', closeForm);
+  document.getElementById('pw-thankyou-close').addEventListener('click', closeForm);
+  function closeForm() {
+    formWrap.classList.remove('open');
+    openFormBtn.style.display = 'inline-block';
+    nameInput.value = ''; textInput.value = ''; visibility = 'public';
+    visBtns.forEach(function(b) { b.classList.toggle('active', b.dataset.vis === 'public'); });
+    visNote.textContent = 'Public requests are reviewed by the prayer team before appearing on the wall, and stay visible for 24 hours.';
+  }
+  visBtns.forEach(function(b) {
+    b.addEventListener('click', function () {
+      visibility = b.dataset.vis;
+      visBtns.forEach(function(x) { x.classList.toggle('active', x === b); });
+      visNote.textContent = visibility === 'public'
+        ? 'Public requests are reviewed by the prayer team before appearing on the wall, and stay visible for 24 hours.'
+        : 'Private requests are sent only to the prayer team and never shown publicly.';
+    });
+  });
+
+  submitBtn.addEventListener('click', async function () {
+    var text = textInput.value.trim();
+    if (!text) { textInput.focus(); return; }
+    var newRequest = {
+      id: 'r-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      name: nameInput.value.trim(),
+      text: text, visibility: visibility, status: 'pending',
+      category: categorySelect.value,
+      country: countrySelect.value,
+      reactions: { praying: 0, amen: 0, standing: 0 },
+      comments: [], prayerStatus: 'praying', updateText: '', reported: false,
+      createdAt: Date.now()
+    };
+    requests.push(newRequest);
+    submitBtn.disabled = true; submitBtn.textContent = 'Sending...';
+    await saveRequests();
+    submitBtn.disabled = false; submitBtn.textContent = 'Send request';
+    formFields.style.display = 'none';
+    thankYou.classList.add('show');
+    render();
+    if (adminOpen) renderAdmin();
+  });
+
+  searchInput.addEventListener('input', function (e) { searchTerm = e.target.value; render(); });
+  sortSelect.addEventListener('change', function (e) { sortMode = e.target.value; render(); });
+
+  document.getElementById('pw-subscribe-btn').addEventListener('click', async function () {
+    var email = document.getElementById('pw-subscribe-email').value.trim();
+    if (!email) return;
+    subscribers.push({ email: email, createdAt: Date.now() });
+    await saveSubscribers();
+    document.getElementById('pw-subscribe-email').value = '';
+    showToast('Subscribed! (Note: real daily emails need a backend once this is deployed.)');
+  });
+
+  var loginWrap = document.getElementById('pw-login-wrap');
+  var passwordInput = document.getElementById('pw-password');
+  var loginError = document.getElementById('pw-login-error');
+  var loginSubmit = document.getElementById('pw-login-submit');
+  var loginCancel = document.getElementById('pw-login-cancel');
+
+  adminToggleBtn.addEventListener('click', function () {
+    if (adminOpen) { closeAdmin(); return; }
+    if (adminAuthenticated || window.ChurchAdmin.check()) {
+      adminAuthenticated = true;
+      openAdminPanel();
+      startSessionTimer();
+      return;
+    }
+    loginWrap.classList.add('open'); passwordInput.value = ''; loginError.textContent = ''; passwordInput.focus();
+  });
+  function openAdminPanel() { adminOpen = true; adminPanel.style.display = 'block'; adminToggleBtn.textContent = 'Close prayer team view'; renderAdmin(); }
+  function closeAdmin() { adminOpen = false; adminPanel.style.display = 'none'; adminToggleBtn.textContent = 'Prayer team login'; }
+
+  function tryLogin() {
+    if (passwordInput.value === window.ChurchAdmin.PASSWORD) {
+      adminAuthenticated = true;
+      window.ChurchAdmin.grant();
+      loginWrap.classList.remove('open');
+      openAdminPanel();
+      startSessionTimer();
+    } else {
+      loginError.textContent = 'Incorrect password. Please try again.';
+      passwordInput.value = ''; passwordInput.focus();
+    }
+  }
+  function startSessionTimer() { clearTimeout(sessionExpiryTimeout); sessionExpiryTimeout = setTimeout(expireSession, SESSION_LENGTH_MS); }
+  function expireSession() {
+    adminAuthenticated = false;
+    window.ChurchAdmin.authenticated = false;
+    if (adminOpen) closeAdmin();
+    loginWrap.classList.add('open'); passwordInput.value = '';
+    loginError.textContent = 'Your session expired after 5 minutes. Please log in again.';
+    passwordInput.focus();
+  }
+  loginSubmit.addEventListener('click', tryLogin);
+  passwordInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') tryLogin(); });
+  loginCancel.addEventListener('click', function () { loginWrap.classList.remove('open'); loginError.textContent = ''; });
+
+  document.querySelectorAll('.pw-admin-tab').forEach(function(tab) {
+    tab.addEventListener('click', function () {
+      adminTab = tab.getAttribute('data-tab');
+      document.querySelectorAll('.pw-admin-tab').forEach(function(t) { t.classList.toggle('active', t === tab); });
+      renderAdmin();
+    });
+  });
+
+  function renderAdmin() {
+    var content = document.getElementById('pw-admin-content');
+    if (adminTab === 'queue') renderQueue(content);
+    else if (adminTab === 'private') renderPrivateArchive(content);
+    else renderReported(content);
+  }
+
+  function renderQueue(content) {
+    var pending = requests.filter(function(r) { return r.status === 'pending'; }).sort(function(a, b) { return a.createdAt - b.createdAt; });
+    if (pending.length === 0) { content.innerHTML = '<h2 class="pw-admin-title">Moderation queue</h2><p class="pw-admin-sub">Nothing waiting for review right now.</p>'; return; }
+    content.innerHTML = '<h2 class="pw-admin-title">Moderation queue</h2><p class="pw-admin-sub">' + pending.length + ' request(s) waiting for review.</p>' +
+      pending.map(function(r) {
+        return (
+          '<div class="pw-admin-item"><div>' +
+            '<span class="pw-admin-item-tag ' + (r.visibility === 'public' ? 'pw-tag-public' : 'pw-tag-private') + '">' + r.visibility + '</span>' +
+            '<div class="pw-admin-item-text">' + escapeHtml(r.text) + '</div>' +
+            '<div class="pw-admin-item-meta">' + escapeHtml(r.name || 'Anonymous') + ' - ' + timeAgo(r.createdAt) + '</div>' +
+          '</div><div class="pw-admin-actions">' +
+            '<button class="pw-approve" data-id="' + r.id + '" data-action="approve">' + (r.visibility === 'public' ? 'Approve' : 'Mark seen') + '</button>' +
+            '<button class="pw-reject" data-id="' + r.id + '" data-action="reject">Remove</button>' +
+          '</div></div>'
+        );
+      }).join('');
+    wireAdminActions(content);
+  }
+
+  function renderPrivateArchive(content) {
+    var privateReqs = requests.filter(function(r) { return r.visibility === 'private' && r.status !== 'rejected'; }).sort(function(a, b) { return b.createdAt - a.createdAt; });
+    if (privateReqs.length === 0) { content.innerHTML = '<h2 class="pw-admin-title">Private requests</h2><p class="pw-admin-sub">No private requests yet.</p>'; return; }
+    var groups = {};
+    var order = [];
+    privateReqs.forEach(function(r) {
+      var label = monthYearLabel(r.createdAt);
+      if (!groups[label]) { groups[label] = []; order.push(label); }
+      groups[label].push(r);
+    });
+    content.innerHTML = '<h2 class="pw-admin-title">Private requests</h2><p class="pw-admin-sub">' + privateReqs.length + ' private request(s) on file, grouped by month.</p>' +
+      order.map(function(label) {
+        return '<div class="pw-month-group"><div class="pw-month-heading">' + label + '</div>' +
+          groups[label].map(function(r) {
+            var tagStyle = r.status === 'pending' ? '' : 'background:rgba(232,179,79,0.15);color:var(--gold);';
+            return (
+              '<div class="pw-admin-item"><div>' +
+                '<span class="pw-admin-item-tag ' + (r.status === 'pending' ? 'pw-tag-private' : 'pw-tag-public') + '" style="' + tagStyle + '">' + (r.status === 'pending' ? 'new' : 'seen') + '</span>' +
+                '<div class="pw-admin-item-text">' + escapeHtml(r.text) + '</div>' +
+                '<div class="pw-admin-item-meta">' + escapeHtml(r.name || 'Anonymous') + ' - ' + timeAgo(r.createdAt) + '</div>' +
+              '</div></div>'
+            );
+          }).join('') + '</div>';
+      }).join('');
+  }
+
+  function renderReported(content) {
+    var reported = requests.filter(function(r) { return r.reported; });
+    if (reported.length === 0) { content.innerHTML = '<h2 class="pw-admin-title">Reported</h2><p class="pw-admin-sub">Nothing reported right now.</p>'; return; }
+    content.innerHTML = '<h2 class="pw-admin-title">Reported</h2><p class="pw-admin-sub">' + reported.length + ' request(s) flagged and hidden from the public wall.</p>' +
+      reported.map(function(r) {
+        return (
+          '<div class="pw-admin-item"><div>' +
+            '<div class="pw-admin-item-text">' + escapeHtml(r.text) + '</div>' +
+            '<div class="pw-admin-item-meta">' + escapeHtml(r.name || 'Anonymous') + ' - ' + timeAgo(r.createdAt) + '</div>' +
+          '</div><div class="pw-admin-actions">' +
+            '<button class="pw-approve" data-id="' + r.id + '" data-action="restore">Restore</button>' +
+            '<button class="pw-reject" data-id="' + r.id + '" data-action="remove">Remove permanently</button>' +
+          '</div></div>'
+        );
+      }).join('');
+    content.querySelectorAll('button[data-action]').forEach(function(btn) {
+      btn.addEventListener('click', async function () {
+        var id = btn.getAttribute('data-id');
+        var action = btn.getAttribute('data-action');
+        var r = requests.find(function(x) { return x.id === id; });
+        if (!r) return;
+        if (action === 'restore') r.reported = false;
+        else r.status = 'rejected';
+        await saveRequests();
+        render(); renderAdmin();
+      });
+    });
+  }
+
+  function wireAdminActions(content) {
+    content.querySelectorAll('button[data-action]').forEach(function(btn) {
+      btn.addEventListener('click', async function () {
+        var id = btn.getAttribute('data-id');
+        var action = btn.getAttribute('data-action');
+        var r = requests.find(function(x) { return x.id === id; });
+        if (!r) return;
+        r.status = action === 'approve' ? 'approved' : 'rejected';
+        await saveRequests();
+        render(); renderAdmin();
+      });
+    });
+  }
+
+  async function init() {
+    populateSelects();
+    setHeroContent();
+    await Promise.all([loadRequests(), loadReactedKeys(), loadSubscribers(), loadTheme()]);
+    render();
+    setInterval(render, 60 * 1000);
+  }
+
+  init();
+  window.__reloadPrayer = init;
+})();
+</script>
+
+</div>
+
+
+
+</body>
+</html>

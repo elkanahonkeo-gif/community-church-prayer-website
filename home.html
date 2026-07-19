@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script>
+  window.addEventListener('error', function (e) {
+    console.error('Detailed error:', e.message, 'at', e.filename + ':' + e.lineno, e.error);
+  });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+  // ====== FILL THESE IN with your Supabase project values ======
+  var SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+  var SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+  // ================================================================
+
+  if (!window.supabase) {
+    console.error('Supabase library failed to load. Check your internet connection or the script tag URL.');
+  }
+  var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  function getVisitorId() {
+    var id = localStorage.getItem('church_visitor_id');
+    if (!id) {
+      id = 'v-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      localStorage.setItem('church_visitor_id', id);
+    }
+    return id;
+  }
+
+  window.storage = {
+    get: async function (key, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var res = await supabase.from('kv_store').select('value').eq('key', key).eq('visitor_id', vid).maybeSingle();
+      if (res.error || !res.data) throw new Error('Key not found: ' + key);
+      return { key: key, value: res.data.value, shared: !!shared };
+    },
+    set: async function (key, value, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var res = await supabase.from('kv_store').upsert({ key: key, visitor_id: vid, value: value, updated_at: new Date().toISOString() });
+      if (res.error) throw res.error;
+      return { key: key, value: value, shared: !!shared };
+    },
+    delete: async function (key, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var res = await supabase.from('kv_store').delete().eq('key', key).eq('visitor_id', vid);
+      if (res.error) throw res.error;
+      return { key: key, deleted: true, shared: !!shared };
+    },
+    list: async function (prefix, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var query = supabase.from('kv_store').select('key').eq('visitor_id', vid);
+      if (prefix) query = query.like('key', prefix + '%');
+      var res = await query;
+      if (res.error) throw res.error;
+      return { keys: res.data.map(function (d) { return d.key; }), prefix: prefix, shared: !!shared };
+    }
+  };
+})();
+</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grace Church — Home</title>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --ember: #cc7a3d; --danger: #c96a5a; --green: #6fae7f; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .shared-nav {
+    width: 100%; max-width: 960px; margin: 0 auto; display: flex; justify-content: space-between;
+    align-items: center; padding: 20px 20px 0; flex-wrap: wrap; gap: 10px; font-family: 'Inter', sans-serif;
+  }
+  .shared-nav-brand { font-family: 'Fraunces', serif; font-size: 17px; color: var(--gold); }
+  .shared-nav-links { display: flex; gap: 18px; flex-wrap: wrap; }
+  .shared-nav-links a { color: var(--text-muted); text-decoration: none; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .shared-nav-links a:hover, .shared-nav-links a.active { color: var(--gold); }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --ember: #cc7a3d; --radius: 14px;
+  }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --radius: 14px;
+  }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --green: #6fae7f; --radius: 14px;
+  }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --ember: #cc7a3d; --danger: #c96a5a; --green: #6fae7f; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  #church-admin-modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(10,12,25,0.7);
+    z-index: 1000; align-items: center; justify-content: center;
+  }
+  #church-admin-modal-overlay.open { display: flex; }
+  #church-admin-modal-box {
+    background: var(--card, #212849); border: 1px solid var(--gold-soft, rgba(232,179,79,0.35));
+    border-radius: 14px; padding: 26px; width: 90%; max-width: 340px; text-align: center;
+    font-family: 'Inter', sans-serif; color: var(--text, #f3efe6);
+  }
+  #church-admin-modal-title { font-family: 'Fraunces', serif; font-size: 17px; margin-bottom: 14px; color: var(--gold, #e8b34f); }
+  #church-admin-modal-box input {
+    width: 100%; background: var(--bg-deep, #10142a); border: 1px solid var(--card-edge, rgba(243,239,230,0.09));
+    border-radius: 8px; color: var(--text, #f3efe6); font-family: 'Inter', sans-serif; font-size: 14px;
+    padding: 10px 12px; margin-bottom: 10px; box-sizing: border-box;
+  }
+  #church-admin-modal-error { color: #c96a5a; font-size: 12.5px; min-height: 16px; margin-bottom: 8px; }
+  #church-admin-modal-actions { display: flex; gap: 8px; }
+  #church-admin-modal-actions button {
+    flex: 1; border: none; border-radius: 999px; padding: 11px; font-weight: 700; font-size: 13.5px;
+    cursor: pointer; font-family: 'Inter', sans-serif;
+  }
+  #church-admin-modal-submit { background: var(--gold, #e8b34f); color: #2a1d08; }
+  #church-admin-modal-cancel { background: transparent; border: 1px solid var(--card-edge, rgba(243,239,230,0.09)) !important; color: var(--text-muted, #9aa0c4); }
+  #church-toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--card, #212849); border: 1px solid var(--gold-soft, rgba(232,179,79,0.35));
+    color: var(--text, #f3efe6); padding: 10px 18px; border-radius: 999px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 1100; font-family: 'Inter', sans-serif;
+  }
+  #church-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #church-confirm-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(10,12,25,0.7);
+    z-index: 1000; align-items: center; justify-content: center;
+  }
+  #church-confirm-overlay.open { display: flex; }
+  #church-confirm-box {
+    background: var(--card, #212849); border: 1px solid var(--gold-soft, rgba(232,179,79,0.35));
+    border-radius: 14px; padding: 24px; width: 90%; max-width: 360px; text-align: center;
+    font-family: 'Inter', sans-serif; color: var(--text, #f3efe6); font-size: 14px; line-height: 1.5;
+  }
+  #church-confirm-actions { display: flex; gap: 8px; margin-top: 16px; }
+  #church-confirm-actions button { flex: 1; border: none; border-radius: 999px; padding: 10px; font-weight: 700; font-size: 13px; cursor: pointer; font-family: 'Inter', sans-serif; }
+  #church-confirm-yes { background: var(--gold, #e8b34f); color: #2a1d08; }
+  #church-confirm-no { background: transparent; border: 1px solid var(--card-edge, rgba(243,239,230,0.09)) !important; color: var(--text-muted, #9aa0c4); }
+
+  #page-home * { box-sizing: border-box; }
+  #page-home {
+    background: radial-gradient(ellipse 120% 80% at 50% -10%, color-mix(in srgb, var(--card) 40%, var(--bg)) 0%, var(--bg) 45%, var(--bg-deep) 100%);
+    color: var(--text); font-family: 'Inter', sans-serif; min-height: 100%;
+    padding: 0 20px 70px; display: flex; flex-direction: column; align-items: center;
+  }
+  #page-home .site-nav { width: 100%; max-width: 960px; display: flex; justify-content: space-between; align-items: center; padding: 20px 0; flex-wrap: wrap; gap: 10px; }
+  #page-home .site-nav-brand { font-family: 'Fraunces', serif; font-size: 17px; color: var(--gold); }
+  #page-home .site-nav-links { display: flex; gap: 18px; flex-wrap: wrap; }
+  #page-home .site-nav-links a { color: var(--text-muted); text-decoration: none; font-size: 13.5px; font-weight: 600; }
+  #page-home .site-nav-links a:hover, #page-home .site-nav-links a.active { color: var(--gold); }
+  #page-home .hero { width: 100%; max-width: 720px; text-align: center; margin: 30px 0 40px; padding: 40px 24px; border-radius: 20px; position: relative; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--card) 60%, transparent) 0%, transparent 100%); }
+  #page-home .hero-bg { position: absolute; inset: 0; opacity: 0.5; }
+  #page-home .hero-content { position: relative; z-index: 1; }
+  #page-home .eyebrow { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); margin-bottom: 12px; font-weight: 600; }
+  #page-home .hero-title { font-family: 'Fraunces', serif; font-weight: 500; font-size: clamp(32px, 6vw, 48px); margin: 0 0 16px; line-height: 1.08; }
+  #page-home .hero-sub { color: var(--text-muted); font-size: 15px; line-height: 1.6; max-width: 500px; margin: 0 auto 26px; }
+  #page-home .hero-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #page-home .btn { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 14px; border-radius: 999px; padding: 12px 24px; border: 1px solid transparent; cursor: pointer; text-decoration: none; display: inline-block; }
+  #page-home .btn-primary { background: var(--gold); color: #2a1d08; }
+  #page-home .btn-ghost { background: transparent; color: var(--text); border-color: var(--card-edge); }
+  #page-home .section-title { font-family: 'Fraunces', serif; font-size: 20px; width: 100%; max-width: 960px; text-align: left; margin: 10px 0 16px; }
+  #page-home .card-grid { width: 100%; max-width: 960px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 44px; }
+  #page-home .link-card { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--radius); padding: 22px; text-decoration: none; color: var(--text); transition: transform 0.15s ease; }
+  #page-home .link-card:hover { transform: translateY(-2px); border-color: var(--gold-soft); }
+  #page-home .link-card-title { font-family: 'Fraunces', serif; font-size: 16px; margin-bottom: 6px; color: var(--gold); }
+  #page-home .link-card-desc { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+  #page-home .service-strip { width: 100%; max-width: 960px; background: var(--card); border: 1px solid var(--gold-soft); border-radius: var(--radius); padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 44px; }
+  #page-home .section-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+  #page-home .edit-toggle-btn { background: transparent; border: 1px solid var(--card-edge); color: var(--text-muted); border-radius: 999px; padding: 6px 14px; font-size: 11.5px; cursor: pointer; font-family: 'Inter', sans-serif; }
+  #page-home .edit-toggle-btn:hover { color: var(--gold); border-color: var(--gold-soft); }
+  #page-home .announcement-list { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 16px; margin-bottom: 40px; }
+  #page-home .announcement-card { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--radius); overflow: hidden; }
+  #page-home .announcement-img { width: 100%; max-height: 320px; object-fit: cover; display: block; }
+  #page-home .announcement-body { padding: 18px 20px; }
+  #page-home .announcement-title { font-family: 'Fraunces', serif; font-size: 16px; color: var(--gold); margin-bottom: 6px; }
+  #page-home .announcement-text { font-size: 13.5px; line-height: 1.6; color: var(--text); margin-bottom: 8px; white-space: pre-wrap; }
+  #page-home .announcement-meta { font-size: 11.5px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; }
+  #page-home .announcement-admin-actions { display: flex; gap: 10px; }
+  #page-home .announcement-admin-actions button { background: none; border: none; color: var(--text-muted); font-size: 11.5px; cursor: pointer; font-family: 'Inter', sans-serif; padding: 0; }
+  #page-home .announcement-admin-actions button:hover { color: var(--gold); }
+  #page-home .empty-state { color: var(--text-muted); font-size: 13.5px; text-align: center; padding: 20px; width: 100%; max-width: 960px; }
+  #page-home .edit-panel { display: none; width: 100%; max-width: 960px; margin-bottom: 30px; background: var(--bg-deep); border: 1px solid var(--gold-soft); border-radius: var(--radius); padding: 20px; }
+  #page-home .edit-panel.open { display: block; }
+  #page-home .edit-panel label { display: block; font-size: 11.5px; color: var(--text-muted); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  #page-home .edit-panel label:first-of-type { margin-top: 0; }
+  #page-home .edit-panel input[type="text"], #page-home .edit-panel textarea {
+    width: 100%; background: var(--card); border: 1px solid var(--card-edge); border-radius: 8px;
+    padding: 9px 12px; color: var(--text); font-size: 13.5px; font-family: 'Inter', sans-serif; resize: vertical;
+  }
+  #page-home .edit-panel input[type="file"] { color: var(--text-muted); font-size: 12.5px; }
+  #page-home .announcement-preview { max-width: 200px; max-height: 120px; border-radius: 8px; margin-top: 8px; display: none; }
+  #page-home .announcement-preview.show { display: block; }
+  #page-home .edit-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  #page-home .edit-save-btn, #page-home .edit-cancel-btn, #page-home .edit-remove-image-btn {
+    border: none; border-radius: 999px; padding: 9px 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif;
+  }
+  #page-home .edit-save-btn { background: var(--gold); color: #2a1d08; }
+  #page-home .edit-cancel-btn, #page-home .edit-remove-image-btn { background: transparent; border: 1px solid var(--card-edge); color: var(--text-muted); }
+  #page-home .service-strip-text { font-size: 14px; }
+  #page-home .service-strip-text b { color: var(--gold); }
+  #page-home .footer { width: 100%; max-width: 960px; border-top: 1px solid var(--card-edge); padding-top: 24px; margin-top: 10px; font-size: 12.5px; color: var(--text-muted); text-align: center; line-height: 1.8; }
+</style>
+
+<div id="church-toast"></div>
+
+<div id="church-confirm-overlay">
+  <div id="church-confirm-box">
+    <div id="church-confirm-message"></div>
+    <div id="church-confirm-actions">
+      <button id="church-confirm-yes">Yes</button>
+      <button id="church-confirm-no">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="church-admin-modal-overlay">
+  <div id="church-admin-modal-box">
+    <div id="church-admin-modal-title">Prayer Team Login</div>
+    <p id="church-admin-modal-error"></p>
+    <input type="password" id="church-admin-modal-input" placeholder="Enter password" autocomplete="off">
+    <div id="church-admin-modal-actions">
+      <button id="church-admin-modal-submit">Log In</button>
+      <button id="church-admin-modal-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.ChurchAdmin = {
+    PASSWORD: 'prayerteam2026',
+    authenticated: false,
+    expireAt: 0,
+    _pendingCallback: null,
+    check: function () {
+      if (this.authenticated && Date.now() > this.expireAt) this.authenticated = false;
+      return this.authenticated;
+    },
+    grant: function () {
+      this.authenticated = true;
+      this.expireAt = Date.now() + 5 * 60 * 1000;
+      try { window.storage.set('adminSessionExpiry', String(this.expireAt), false); } catch (e) {}
+    },
+    changePassword: async function (oldPw, newPw) {
+      if (oldPw !== this.PASSWORD) return { ok: false, reason: 'Current password is incorrect.' };
+      if (!newPw || newPw.length < 6) return { ok: false, reason: 'New password must be at least 6 characters.' };
+      this.PASSWORD = newPw;
+      try {
+        await window.storage.set('adminPassword', newPw, true);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, reason: 'Could not save the new password. Please try again.' };
+      }
+    },
+    requireAuth: function (onSuccess) {
+      if (this.check()) { onSuccess(); return; }
+      this._pendingCallback = onSuccess;
+      var overlay = document.getElementById('church-admin-modal-overlay');
+      var input = document.getElementById('church-admin-modal-input');
+      var error = document.getElementById('church-admin-modal-error');
+      error.textContent = '';
+      input.value = '';
+      overlay.classList.add('open');
+      setTimeout(function () { input.focus(); }, 50);
+    }
+  };
+
+  (function () {
+    var overlay = document.getElementById('church-admin-modal-overlay');
+    var input = document.getElementById('church-admin-modal-input');
+    var error = document.getElementById('church-admin-modal-error');
+    var submitBtn = document.getElementById('church-admin-modal-submit');
+    var cancelBtn = document.getElementById('church-admin-modal-cancel');
+
+    function attempt() {
+      if (input.value === window.ChurchAdmin.PASSWORD) {
+        window.ChurchAdmin.grant();
+        overlay.classList.remove('open');
+        var cb = window.ChurchAdmin._pendingCallback;
+        window.ChurchAdmin._pendingCallback = null;
+        if (cb) cb();
+      } else {
+        error.textContent = 'Incorrect password. Please try again.';
+        input.value = '';
+        input.focus();
+      }
+    }
+    submitBtn.addEventListener('click', attempt);
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') attempt(); });
+    cancelBtn.addEventListener('click', function () {
+      overlay.classList.remove('open');
+      window.ChurchAdmin._pendingCallback = null;
+    });
+  })();
+
+  (async function () {
+    try {
+      var pwRes = await window.storage.get('adminPassword', true);
+      if (pwRes && pwRes.value) window.ChurchAdmin.PASSWORD = pwRes.value;
+    } catch (e) {}
+    try {
+      var sessRes = await window.storage.get('adminSessionExpiry', false);
+      var exp = sessRes && sessRes.value ? parseInt(sessRes.value, 10) : 0;
+      if (exp && Date.now() < exp) {
+        window.ChurchAdmin.authenticated = true;
+        window.ChurchAdmin.expireAt = exp;
+      }
+    } catch (e) {}
+  })();
+
+  window.churchToast = function (msg) {
+    var el = document.getElementById('church-toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(function () { el.classList.remove('show'); }, 3000);
+  };
+
+  window.churchConfirm = function (message, onYes) {
+    var overlay = document.getElementById('church-confirm-overlay');
+    var msgEl = document.getElementById('church-confirm-message');
+    var yesBtn = document.getElementById('church-confirm-yes');
+    var noBtn = document.getElementById('church-confirm-no');
+    msgEl.textContent = message;
+    overlay.classList.add('open');
+    function cleanup() {
+      overlay.classList.remove('open');
+      yesBtn.removeEventListener('click', onYesClick);
+      noBtn.removeEventListener('click', onNoClick);
+    }
+    function onYesClick() { cleanup(); onYes(); }
+    function onNoClick() { cleanup(); }
+    yesBtn.addEventListener('click', onYesClick);
+    noBtn.addEventListener('click', onNoClick);
+  };
+
+  window.addEventListener('load', function () {
+    var params = new URLSearchParams(window.location.search);
+    var openId = params.get('open');
+    if (openId) {
+      var btn = document.getElementById(openId);
+      if (btn) setTimeout(function () { btn.click(); }, 100);
+    }
+  });
+</script>
+
+<div class="shared-nav">
+  <div class="shared-nav-brand">Grace Church</div>
+  <div class="shared-nav-links">
+    <a href="home.html" class="active">Home</a><a href="about.html">About</a><a href="prayer_wall.html">Prayer Wall</a><a href="events.html">Events</a><a href="ministries.html">Ministries</a><a href="give.html">Give</a><a href="contact.html">Contact</a><a href="hymnal.html">Hymnal</a><a href="portal.html">Prayer Team</a>
+  </div>
+</div>
+
+<div id="page-home" class="site-page active">
+  <div class="hero">
+    <svg class="hero-bg" viewBox="0 0 700 220" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs><radialGradient id="g1" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="var(--gold)" stop-opacity="0.3"/><stop offset="100%" stop-color="var(--gold)" stop-opacity="0"/></radialGradient></defs>
+      <circle cx="120" cy="60" r="80" fill="url(#g1)"/><circle cx="560" cy="100" r="100" fill="url(#g1)"/><circle cx="350" cy="30" r="60" fill="url(#g1)"/>
+    </svg>
+    <div class="hero-content">
+      <div class="eyebrow">Welcome Home</div>
+      <h1 class="hero-title">A community carrying each other in prayer</h1>
+      <p class="hero-sub">Whoever you are, wherever you're starting from — there's a place for you here. Join us for worship, community, and a wall full of people praying for one another.</p>
+      <div class="hero-actions">
+        <a href="prayer_wall.html" class="btn btn-primary">Visit the Prayer Wall</a>
+        <a href="about.html" class="btn btn-ghost">Learn About Us</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title-row" style="width:100%;max-width:960px;">
+    <div class="section-title" style="margin:0;">Announcements</div>
+    <button class="edit-toggle-btn" id="new-announcement-btn">Prayer team: new post</button>
+  </div>
+  <div class="announcement-list" id="announcement-list"></div>
+  <div class="edit-panel" id="announcement-edit-panel"></div>
+
+  <div class="service-strip">
+    <div class="service-strip-text">🕯 <b>Sabbath Service</b> — Every Saturday, 9:00 AM</div>
+    <a href="about.html" class="btn btn-ghost" style="padding:8px 18px;font-size:13px;">Plan Your Visit</a>
+  </div>
+
+  <div class="section-title">Explore</div>
+  <div class="card-grid">
+    <a class="link-card" href="prayer_wall.html">
+      <div class="link-card-title">🙏 Prayer Wall</div>
+      <div class="link-card-desc">Share a request, or pray for someone else's. Public and private options available.</div>
+    </a>
+    <a class="link-card" href="about.html">
+      <div class="link-card-title">⛪ About the Church</div>
+      <div class="link-card-desc">Our beliefs, our story, our leadership — and how to plan your first visit.</div>
+    </a>
+    <a class="link-card" href="give.html">
+      <div class="link-card-title">💝 Give</div>
+      <div class="link-card-desc">Support the church's ministry and mission work through a one-time or recurring gift.</div>
+    </a>
+    <a class="link-card" href="events.html">
+      <div class="link-card-title">📅 Events Calendar</div>
+      <div class="link-card-desc">See what's happening this month at Grace Church.</div>
+    </a>
+    <a class="link-card" href="#">
+      <div class="link-card-title">📖 Sermons</div>
+      <div class="link-card-desc">Coming soon — catch up on past messages, sortable by series and speaker.</div>
+    </a>
+    <a class="link-card" href="ministries.html">
+      <div class="link-card-title">👨‍👩‍👧 Ministries</div>
+      <div class="link-card-desc">Find a group, ministry, or way to get involved.</div>
+    </a>
+  </div>
+
+  <div class="footer">
+    <div>Need someone to talk to? Contact the prayer team</div>
+    <div>prayer@church.org — Church Address, Your Town</div>
+    <div>Sabbath Service Saturday 9:00 AM</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var announcements = [];
+  var listEl = document.getElementById('announcement-list');
+  var editPanel = document.getElementById('announcement-edit-panel');
+  var newPostBtn = document.getElementById('new-announcement-btn');
+  var editingId = null;
+  var pendingImageDataUrl = null;
+
+  function escapeHtml(str) { var d = document.createElement('div'); d.textContent = str || ''; return d.innerHTML; }
+  function timeAgo(ts) {
+    var s = Math.floor((Date.now() - ts) / 1000);
+    if (s < 60) return 'just now';
+    var m = Math.floor(s / 60); if (m < 60) return m + (m === 1 ? ' minute ago' : ' minutes ago');
+    var h = Math.floor(m / 60); if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+    var d = Math.floor(h / 24); if (d < 30) return d + (d === 1 ? ' day ago' : ' days ago');
+    var mo = Math.floor(d / 30); return mo + (mo === 1 ? ' month ago' : ' months ago');
+  }
+
+  async function loadAnnouncements() {
+    try {
+      var res = await window.storage.get('siteAnnouncements', true);
+      announcements = res && res.value ? JSON.parse(res.value) : [];
+    } catch (e) { announcements = []; }
+    renderAnnouncements();
+  }
+
+  function renderAnnouncements() {
+    if (announcements.length === 0) {
+      listEl.innerHTML = '<div class="empty-state">No announcements yet. Check back soon.</div>';
+      return;
+    }
+    var sorted = announcements.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+    listEl.innerHTML = sorted.map(function (a) {
+      return '<div class="announcement-card">' +
+        (a.image ? '<img class="announcement-img" src="' + a.image + '" alt="">' : '') +
+        '<div class="announcement-body">' +
+          '<div class="announcement-title">' + escapeHtml(a.title) + '</div>' +
+          '<div class="announcement-text">' + escapeHtml(a.text) + '</div>' +
+          '<div class="announcement-meta">' +
+            '<span>' + timeAgo(a.createdAt) + '</span>' +
+            '<span class="announcement-admin-actions">' +
+              '<button class="ann-edit-btn" data-id="' + a.id + '">Edit</button>' +
+              '<button class="ann-delete-btn" data-id="' + a.id + '">Delete</button>' +
+            '</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    listEl.querySelectorAll('.ann-edit-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        window.ChurchAdmin.requireAuth(function () { openEditor(btn.getAttribute('data-id')); });
+      });
+    });
+    listEl.querySelectorAll('.ann-delete-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        window.ChurchAdmin.requireAuth(function () {
+          window.churchConfirm('Delete this announcement? This cannot be undone.', async function () {
+            announcements = announcements.filter(function (a) { return a.id !== btn.getAttribute('data-id'); });
+            await saveAnnouncements();
+            renderAnnouncements();
+          });
+        });
+      });
+    });
+  }
+
+  async function saveAnnouncements() {
+    try { await window.storage.set('siteAnnouncements', JSON.stringify(announcements), true); }
+    catch (e) { window.churchToast('Could not save. Please try again.'); }
+  }
+
+  function compressImage(file, callback) {
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var img = new Image();
+      img.onload = function () {
+        var maxWidth = 900;
+        var scale = Math.min(1, maxWidth / img.width);
+        var canvas = document.createElement('canvas');
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        callback(canvas.toDataURL('image/jpeg', 0.7));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function openEditor(id) {
+    editingId = id || null;
+    var existing = id ? announcements.find(function (a) { return a.id === id; }) : null;
+    pendingImageDataUrl = existing ? existing.image : null;
+    editPanel.classList.add('open');
+    editPanel.innerHTML =
+      '<label>Title</label>' +
+      '<input type="text" id="ann-title-input" value="' + (existing ? escapeHtml(existing.title) : '') + '" placeholder="Announcement title">' +
+      '<label>Message</label>' +
+      '<textarea id="ann-text-input" rows="4" placeholder="Write the announcement...">' + (existing ? escapeHtml(existing.text) : '') + '</textarea>' +
+      '<label>Photo (optional)</label>' +
+      '<input type="file" id="ann-image-input" accept="image/*">' +
+      '<img class="announcement-preview' + (pendingImageDataUrl ? ' show' : '') + '" id="ann-image-preview" src="' + (pendingImageDataUrl || '') + '">' +
+      '<div class="edit-actions">' +
+        (pendingImageDataUrl ? '<button class="edit-remove-image-btn" id="ann-remove-image-btn">Remove photo</button>' : '') +
+        '<button class="edit-save-btn" id="ann-save-btn">' + (existing ? 'Save Changes' : 'Publish') + '</button>' +
+        '<button class="edit-cancel-btn" id="ann-cancel-btn">Cancel</button>' +
+      '</div>';
+
+    document.getElementById('ann-image-input').addEventListener('change', function (e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      compressImage(file, function (dataUrl) {
+        pendingImageDataUrl = dataUrl;
+        var preview = document.getElementById('ann-image-preview');
+        preview.src = dataUrl;
+        preview.classList.add('show');
+      });
+    });
+    var removeBtn = document.getElementById('ann-remove-image-btn');
+    if (removeBtn) {
+      removeBtn.addEventListener('click', function () {
+        pendingImageDataUrl = null;
+        var preview = document.getElementById('ann-image-preview');
+        preview.classList.remove('show');
+        preview.src = '';
+      });
+    }
+    document.getElementById('ann-save-btn').addEventListener('click', savePost);
+    document.getElementById('ann-cancel-btn').addEventListener('click', function () {
+      editPanel.classList.remove('open');
+      editingId = null;
+    });
+  }
+
+  async function savePost() {
+    var title = document.getElementById('ann-title-input').value.trim();
+    var text = document.getElementById('ann-text-input').value.trim();
+    if (!title || !text) { window.churchToast('Please add a title and a message.'); return; }
+
+    if (editingId) {
+      var existing = announcements.find(function (a) { return a.id === editingId; });
+      existing.title = title; existing.text = text; existing.image = pendingImageDataUrl;
+    } else {
+      announcements.push({
+        id: 'ann-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        title: title, text: text, image: pendingImageDataUrl, createdAt: Date.now()
+      });
+    }
+    await saveAnnouncements();
+    renderAnnouncements();
+    editPanel.classList.remove('open');
+    editingId = null;
+  }
+
+  newPostBtn.addEventListener('click', function () {
+    window.ChurchAdmin.requireAuth(function () { openEditor(null); });
+  });
+
+  loadAnnouncements();
+  window.__reloadHome = loadAnnouncements;
+})();
+</script>
+
+</body>
+</html>

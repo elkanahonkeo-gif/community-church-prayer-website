@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script>
+  window.addEventListener('error', function (e) {
+    console.error('Detailed error:', e.message, 'at', e.filename + ':' + e.lineno, e.error);
+  });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+  // ====== FILL THESE IN with your Supabase project values ======
+  var SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+  var SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+  // ================================================================
+
+  if (!window.supabase) {
+    console.error('Supabase library failed to load. Check your internet connection or the script tag URL.');
+  }
+  var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  function getVisitorId() {
+    var id = localStorage.getItem('church_visitor_id');
+    if (!id) {
+      id = 'v-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      localStorage.setItem('church_visitor_id', id);
+    }
+    return id;
+  }
+
+  window.storage = {
+    get: async function (key, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var res = await supabase.from('kv_store').select('value').eq('key', key).eq('visitor_id', vid).maybeSingle();
+      if (res.error || !res.data) throw new Error('Key not found: ' + key);
+      return { key: key, value: res.data.value, shared: !!shared };
+    },
+    set: async function (key, value, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var res = await supabase.from('kv_store').upsert({ key: key, visitor_id: vid, value: value, updated_at: new Date().toISOString() });
+      if (res.error) throw res.error;
+      return { key: key, value: value, shared: !!shared };
+    },
+    delete: async function (key, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var res = await supabase.from('kv_store').delete().eq('key', key).eq('visitor_id', vid);
+      if (res.error) throw res.error;
+      return { key: key, deleted: true, shared: !!shared };
+    },
+    list: async function (prefix, shared) {
+      var vid = shared ? '' : getVisitorId();
+      var query = supabase.from('kv_store').select('key').eq('visitor_id', vid);
+      if (prefix) query = query.like('key', prefix + '%');
+      var res = await query;
+      if (res.error) throw res.error;
+      return { keys: res.data.map(function (d) { return d.key; }), prefix: prefix, shared: !!shared };
+    }
+  };
+})();
+</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prayer Team Portal | Grace Church</title>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --ember: #cc7a3d; --danger: #c96a5a; --green: #6fae7f; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .shared-nav {
+    width: 100%; max-width: 960px; margin: 0 auto; display: flex; justify-content: space-between;
+    align-items: center; padding: 20px 20px 0; flex-wrap: wrap; gap: 10px; font-family: 'Inter', sans-serif;
+  }
+  .shared-nav-brand { font-family: 'Fraunces', serif; font-size: 17px; color: var(--gold); }
+  .shared-nav-links { display: flex; gap: 18px; flex-wrap: wrap; }
+  .shared-nav-links a { color: var(--text-muted); text-decoration: none; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .shared-nav-links a:hover, .shared-nav-links a.active { color: var(--gold); }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --ember: #cc7a3d; --radius: 14px;
+  }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --radius: 14px;
+  }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --green: #6fae7f; --radius: 14px;
+  }
+  :root {
+    --bg: #161b33; --bg-deep: #10142a; --card: #212849; --card-edge: rgba(243,239,230,0.09);
+    --text: #f3efe6; --text-muted: #9aa0c4; --gold: #e8b34f; --gold-soft: rgba(232,179,79,0.35);
+    --ember: #cc7a3d; --danger: #c96a5a; --green: #6fae7f; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  #church-admin-modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(10,12,25,0.7);
+    z-index: 1000; align-items: center; justify-content: center;
+  }
+  #church-admin-modal-overlay.open { display: flex; }
+  #church-admin-modal-box {
+    background: var(--card, #212849); border: 1px solid var(--gold-soft, rgba(232,179,79,0.35));
+    border-radius: 14px; padding: 26px; width: 90%; max-width: 340px; text-align: center;
+    font-family: 'Inter', sans-serif; color: var(--text, #f3efe6);
+  }
+  #church-admin-modal-title { font-family: 'Fraunces', serif; font-size: 17px; margin-bottom: 14px; color: var(--gold, #e8b34f); }
+  #church-admin-modal-box input {
+    width: 100%; background: var(--bg-deep, #10142a); border: 1px solid var(--card-edge, rgba(243,239,230,0.09));
+    border-radius: 8px; color: var(--text, #f3efe6); font-family: 'Inter', sans-serif; font-size: 14px;
+    padding: 10px 12px; margin-bottom: 10px; box-sizing: border-box;
+  }
+  #church-admin-modal-error { color: #c96a5a; font-size: 12.5px; min-height: 16px; margin-bottom: 8px; }
+  #church-admin-modal-actions { display: flex; gap: 8px; }
+  #church-admin-modal-actions button {
+    flex: 1; border: none; border-radius: 999px; padding: 11px; font-weight: 700; font-size: 13.5px;
+    cursor: pointer; font-family: 'Inter', sans-serif;
+  }
+  #church-admin-modal-submit { background: var(--gold, #e8b34f); color: #2a1d08; }
+  #church-admin-modal-cancel { background: transparent; border: 1px solid var(--card-edge, rgba(243,239,230,0.09)) !important; color: var(--text-muted, #9aa0c4); }
+  #church-toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--card, #212849); border: 1px solid var(--gold-soft, rgba(232,179,79,0.35));
+    color: var(--text, #f3efe6); padding: 10px 18px; border-radius: 999px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 1100; font-family: 'Inter', sans-serif;
+  }
+  #church-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #church-confirm-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(10,12,25,0.7);
+    z-index: 1000; align-items: center; justify-content: center;
+  }
+  #church-confirm-overlay.open { display: flex; }
+  #church-confirm-box {
+    background: var(--card, #212849); border: 1px solid var(--gold-soft, rgba(232,179,79,0.35));
+    border-radius: 14px; padding: 24px; width: 90%; max-width: 360px; text-align: center;
+    font-family: 'Inter', sans-serif; color: var(--text, #f3efe6); font-size: 14px; line-height: 1.5;
+  }
+  #church-confirm-actions { display: flex; gap: 8px; margin-top: 16px; }
+  #church-confirm-actions button { flex: 1; border: none; border-radius: 999px; padding: 10px; font-weight: 700; font-size: 13px; cursor: pointer; font-family: 'Inter', sans-serif; }
+  #church-confirm-yes { background: var(--gold, #e8b34f); color: #2a1d08; }
+  #church-confirm-no { background: transparent; border: 1px solid var(--card-edge, rgba(243,239,230,0.09)) !important; color: var(--text-muted, #9aa0c4); }
+
+  
+  #page-contact .section-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+  #page-contact .section-title { font-family: 'Fraunces', serif; font-size: 20px; margin: 30px 0 0; }
+  #page-contact .edit-toggle-btn { background: transparent; border: 1px solid var(--card-edge); color: var(--text-muted); border-radius: 999px; padding: 6px 14px; font-size: 11.5px; cursor: pointer; font-family: 'Inter', sans-serif; }
+  #page-contact .edit-toggle-btn:hover { color: var(--gold); border-color: var(--gold-soft); }
+  #page-contact .edit-panel { display: none; margin-top: 14px; background: var(--bg-deep); border: 1px solid var(--gold-soft); border-radius: var(--radius); padding: 18px; margin-bottom: 40px; }
+  #page-contact .edit-panel.open { display: block; }
+  #page-contact .edit-panel label { display: block; font-size: 11.5px; color: var(--text-muted); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  #page-contact .edit-panel label:first-of-type { margin-top: 0; }
+  #page-contact .edit-panel input { width: 100%; background: var(--card); border: 1px solid var(--card-edge); border-radius: 8px; padding: 9px 12px; color: var(--text); font-size: 13.5px; font-family: 'Inter', sans-serif; }
+  #page-contact .edit-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  #page-contact .edit-save-btn, #page-contact .edit-cancel-btn { border: none; border-radius: 999px; padding: 9px 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; }
+  #page-contact .edit-save-btn { background: var(--gold); color: #2a1d08; }
+  #page-contact .edit-cancel-btn { background: transparent; border: 1px solid var(--card-edge); color: var(--text-muted); }
+  #page-contact .message-item { background: var(--card); border: 1px solid var(--card-edge); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+  #page-contact .message-meta { font-size: 12px; color: var(--gold); margin-bottom: 4px; font-weight: 600; }
+  #page-contact .message-email { font-size: 11.5px; color: var(--text-muted); margin-bottom: 8px; }
+  #page-contact .message-text { font-size: 13.5px; line-height: 1.5; }
+  #page-contact .message-empty { color: var(--text-muted); font-size: 13.5px; text-align: center; padding: 20px; }
+
+</style>
+
+<div id="church-toast"></div>
+
+<div id="church-confirm-overlay">
+  <div id="church-confirm-box">
+    <div id="church-confirm-message"></div>
+    <div id="church-confirm-actions">
+      <button id="church-confirm-yes">Yes</button>
+      <button id="church-confirm-no">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="church-admin-modal-overlay">
+  <div id="church-admin-modal-box">
+    <div id="church-admin-modal-title">Prayer Team Login</div>
+    <p id="church-admin-modal-error"></p>
+    <input type="password" id="church-admin-modal-input" placeholder="Enter password" autocomplete="off">
+    <div id="church-admin-modal-actions">
+      <button id="church-admin-modal-submit">Log In</button>
+      <button id="church-admin-modal-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.ChurchAdmin = {
+    PASSWORD: 'prayerteam2026',
+    authenticated: false,
+    expireAt: 0,
+    _pendingCallback: null,
+    check: function () {
+      if (this.authenticated && Date.now() > this.expireAt) this.authenticated = false;
+      return this.authenticated;
+    },
+    grant: function () {
+      this.authenticated = true;
+      this.expireAt = Date.now() + 5 * 60 * 1000;
+      try { window.storage.set('adminSessionExpiry', String(this.expireAt), false); } catch (e) {}
+    },
+    changePassword: async function (oldPw, newPw) {
+      if (oldPw !== this.PASSWORD) return { ok: false, reason: 'Current password is incorrect.' };
+      if (!newPw || newPw.length < 6) return { ok: false, reason: 'New password must be at least 6 characters.' };
+      this.PASSWORD = newPw;
+      try {
+        await window.storage.set('adminPassword', newPw, true);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, reason: 'Could not save the new password. Please try again.' };
+      }
+    },
+    requireAuth: function (onSuccess) {
+      if (this.check()) { onSuccess(); return; }
+      this._pendingCallback = onSuccess;
+      var overlay = document.getElementById('church-admin-modal-overlay');
+      var input = document.getElementById('church-admin-modal-input');
+      var error = document.getElementById('church-admin-modal-error');
+      error.textContent = '';
+      input.value = '';
+      overlay.classList.add('open');
+      setTimeout(function () { input.focus(); }, 50);
+    }
+  };
+
+  (function () {
+    var overlay = document.getElementById('church-admin-modal-overlay');
+    var input = document.getElementById('church-admin-modal-input');
+    var error = document.getElementById('church-admin-modal-error');
+    var submitBtn = document.getElementById('church-admin-modal-submit');
+    var cancelBtn = document.getElementById('church-admin-modal-cancel');
+
+    function attempt() {
+      if (input.value === window.ChurchAdmin.PASSWORD) {
+        window.ChurchAdmin.grant();
+        overlay.classList.remove('open');
+        var cb = window.ChurchAdmin._pendingCallback;
+        window.ChurchAdmin._pendingCallback = null;
+        if (cb) cb();
+      } else {
+        error.textContent = 'Incorrect password. Please try again.';
+        input.value = '';
+        input.focus();
+      }
+    }
+    submitBtn.addEventListener('click', attempt);
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') attempt(); });
+    cancelBtn.addEventListener('click', function () {
+      overlay.classList.remove('open');
+      window.ChurchAdmin._pendingCallback = null;
+    });
+  })();
+
+  (async function () {
+    try {
+      var pwRes = await window.storage.get('adminPassword', true);
+      if (pwRes && pwRes.value) window.ChurchAdmin.PASSWORD = pwRes.value;
+    } catch (e) {}
+    try {
+      var sessRes = await window.storage.get('adminSessionExpiry', false);
+      var exp = sessRes && sessRes.value ? parseInt(sessRes.value, 10) : 0;
+      if (exp && Date.now() < exp) {
+        window.ChurchAdmin.authenticated = true;
+        window.ChurchAdmin.expireAt = exp;
+      }
+    } catch (e) {}
+  })();
+
+  window.churchToast = function (msg) {
+    var el = document.getElementById('church-toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(function () { el.classList.remove('show'); }, 3000);
+  };
+
+  window.churchConfirm = function (message, onYes) {
+    var overlay = document.getElementById('church-confirm-overlay');
+    var msgEl = document.getElementById('church-confirm-message');
+    var yesBtn = document.getElementById('church-confirm-yes');
+    var noBtn = document.getElementById('church-confirm-no');
+    msgEl.textContent = message;
+    overlay.classList.add('open');
+    function cleanup() {
+      overlay.classList.remove('open');
+      yesBtn.removeEventListener('click', onYesClick);
+      noBtn.removeEventListener('click', onNoClick);
+    }
+    function onYesClick() { cleanup(); onYes(); }
+    function onNoClick() { cleanup(); }
+    yesBtn.addEventListener('click', onYesClick);
+    noBtn.addEventListener('click', onNoClick);
+  };
+
+  window.addEventListener('load', function () {
+    var params = new URLSearchParams(window.location.search);
+    var openId = params.get('open');
+    if (openId) {
+      var btn = document.getElementById(openId);
+      if (btn) setTimeout(function () { btn.click(); }, 100);
+    }
+  });
+</script>
+
+<div class="shared-nav">
+  <div class="shared-nav-brand">Grace Church</div>
+  <div class="shared-nav-links">
+    <a href="home.html">Home</a><a href="about.html">About</a><a href="prayer_wall.html">Prayer Wall</a><a href="events.html">Events</a><a href="ministries.html">Ministries</a><a href="give.html">Give</a><a href="contact.html">Contact</a><a href="hymnal.html">Hymnal</a><a href="portal.html" class="active">Prayer Team</a>
+  </div>
+</div>
+
+<div id="page-portal" class="site-page">
+  <div class="page-header">
+    <div class="eyebrow">Prayer Team Only</div>
+    <h1 class="page-title">Prayer Team Portal</h1>
+    <p class="page-sub">One login for editing anything across the site — leadership, visit info, events, ministries, and the prayer wall.</p>
+  </div>
+
+  <div class="portal-login-box" id="portal-login-box">
+    <p class="portal-login-error" id="portal-login-error"></p>
+    <input type="password" id="portal-password" placeholder="Enter prayer team password">
+    <button id="portal-login-btn">Log In</button>
+  </div>
+
+  <div class="portal-dashboard" id="portal-dashboard">
+    <div class="portal-card" data-target="about" data-open="edit-leaders-btn">
+      <div class="portal-card-title">Leadership</div>
+      <div class="portal-card-desc">Add, edit, or remove pastors, elders, and ministry leads.</div>
+    </div>
+    <div class="portal-card" data-target="about" data-open="edit-visit-btn">
+      <div class="portal-card-title">Plan Your Visit</div>
+      <div class="portal-card-desc">Update service day, time, address, and visit details.</div>
+    </div>
+    <div class="portal-card" data-target="events" data-open="edit-events-btn">
+      <div class="portal-card-title">Events Calendar</div>
+      <div class="portal-card-desc">Add, edit, or remove upcoming events.</div>
+    </div>
+    <div class="portal-card" data-target="ministries" data-open="edit-ministries-btn">
+      <div class="portal-card-title">Ministries</div>
+      <div class="portal-card-desc">Add, edit, or remove ministries and meeting times.</div>
+    </div>
+    <div class="portal-card" data-target="prayer" data-open="pw-toggle-admin">
+      <div class="portal-card-title">Prayer Wall Moderation</div>
+      <div class="portal-card-desc">Approve or reject requests, and review private submissions.</div>
+    </div>
+    <div class="portal-card" id="change-password-card">
+      <div class="portal-card-title">Change Password</div>
+      <div class="portal-card-desc">Update the shared prayer team login password.</div>
+    </div>
+    <div class="portal-card portal-card-danger" id="factory-reset-card">
+      <div class="portal-card-title">Factory Reset</div>
+      <div class="portal-card-desc">Permanently erase everything on the site and start blank. Cannot be undone.</div>
+    </div>
+  </div>
+
+  <div class="portal-password-panel" id="portal-password-panel">
+    <label>Current Password</label>
+    <input type="password" id="pw-old" placeholder="Current password">
+    <label>New Password</label>
+    <input type="password" id="pw-new" placeholder="At least 6 characters">
+    <label>Confirm New Password</label>
+    <input type="password" id="pw-confirm" placeholder="Re-enter new password">
+    <p class="portal-password-error" id="portal-password-error"></p>
+    <div class="portal-password-actions">
+      <button id="portal-password-save">Update Password</button>
+      <button id="portal-password-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <div class="portal-password-panel" id="reset-panel">
+    <p style="font-size:13px;line-height:1.6;color:var(--text-muted);margin:0 0 14px;">This will permanently delete all prayer requests, announcements, events, ministries, leadership info, contact messages, and reset the password back to default. This cannot be undone.</p>
+    <label>Confirm Current Password</label>
+    <input type="password" id="reset-password" placeholder="Current password">
+    <p class="portal-password-error" id="reset-error"></p>
+    <div class="portal-password-actions">
+      <button id="reset-confirm-btn" style="background:#c96a5a;color:#fff;">Erase Everything</button>
+      <button id="reset-cancel-btn">Cancel</button>
+    </div>
+  </div>
+
+  <div class="portal-session-note">Logged in as prayer team — session stays active for 5 minutes across the whole site.</div>
+</div>
+
+<script>
+(function () {
+  var loginBox = document.getElementById('portal-login-box');
+  var dashboard = document.getElementById('portal-dashboard');
+  var passwordInput = document.getElementById('portal-password');
+  var loginBtn = document.getElementById('portal-login-btn');
+  var loginError = document.getElementById('portal-login-error');
+
+  function showDashboardIfAuthed() {
+    if (window.ChurchAdmin.check()) {
+      loginBox.style.display = 'none';
+      dashboard.classList.add('show');
+    } else {
+      loginBox.style.display = 'block';
+      dashboard.classList.remove('show');
+    }
+  }
+
+  loginBtn.addEventListener('click', function () {
+    if (passwordInput.value === window.ChurchAdmin.PASSWORD) {
+      window.ChurchAdmin.grant();
+      passwordInput.value = '';
+      loginError.textContent = '';
+      showDashboardIfAuthed();
+    } else {
+      loginError.textContent = 'Incorrect password. Please try again.';
+      passwordInput.value = '';
+    }
+  });
+  passwordInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') loginBtn.click(); });
+
+  var PAGE_FILES = { home: 'home.html', about: 'about.html', give: 'give.html', events: 'events.html', ministries: 'ministries.html', contact: 'contact.html', prayer: 'prayer_wall.html', hymnal: 'hymnal.html', portal: 'portal.html' };
+  var PAGE_FILES = { home: 'home.html', about: 'about.html', give: 'give.html', events: 'events.html', ministries: 'ministries.html', contact: 'contact.html', prayer: 'prayer_wall.html', hymnal: 'hymnal.html', portal: 'portal.html' };
+  document.querySelectorAll('.portal-card[data-target]').forEach(function (card) {
+    card.addEventListener('click', function () {
+      var target = card.getAttribute('data-target');
+      var openBtnId = card.getAttribute('data-open');
+      var file = PAGE_FILES[target] || (target + '.html');
+      window.location.href = file + (openBtnId ? ('?open=' + openBtnId) : '');
+    });
+  });
+
+  var pwPanel = document.getElementById('portal-password-panel');
+  var pwOld = document.getElementById('pw-old');
+  var pwNew = document.getElementById('pw-new');
+  var pwConfirm = document.getElementById('pw-confirm');
+  var pwError = document.getElementById('portal-password-error');
+
+  document.getElementById('change-password-card').addEventListener('click', function () {
+    pwPanel.classList.toggle('open');
+    pwOld.value = ''; pwNew.value = ''; pwConfirm.value = ''; pwError.textContent = '';
+  });
+  document.getElementById('portal-password-cancel').addEventListener('click', function () {
+    pwPanel.classList.remove('open');
+  });
+  document.getElementById('portal-password-save').addEventListener('click', async function () {
+    pwError.textContent = '';
+    if (pwNew.value !== pwConfirm.value) {
+      pwError.textContent = 'New password and confirmation do not match.';
+      return;
+    }
+    var result = await window.ChurchAdmin.changePassword(pwOld.value, pwNew.value);
+    if (result.ok) {
+      pwPanel.classList.remove('open');
+      window.churchToast('Password updated successfully.');
+    } else {
+      pwError.textContent = result.reason;
+    }
+  });
+
+  var resetPanel = document.getElementById('reset-panel');
+  var resetPasswordInput = document.getElementById('reset-password');
+  var resetError = document.getElementById('reset-error');
+
+  document.getElementById('factory-reset-card').addEventListener('click', function () {
+    resetPanel.classList.toggle('open');
+    resetPasswordInput.value = ''; resetError.textContent = '';
+  });
+  document.getElementById('reset-cancel-btn').addEventListener('click', function () {
+    resetPanel.classList.remove('open');
+  });
+  document.getElementById('reset-confirm-btn').addEventListener('click', function () {
+    resetError.textContent = '';
+    if (resetPasswordInput.value !== window.ChurchAdmin.PASSWORD) {
+      resetError.textContent = 'Incorrect password.';
+      return;
+    }
+    window.churchConfirm('Are you absolutely sure? This permanently erases every prayer request, announcement, event, ministry, leadership entry, and message on the site. This cannot be undone.', async function () {
+      var sharedKeys = ['requests', 'siteLeaders', 'siteVisit', 'siteEvents', 'siteMinistries', 'siteAnnouncements', 'contactMessages', 'siteContactInfo', 'adminPassword'];
+      var personalKeys = ['reactedKeys', 'themePref', 'adminSessionExpiry'];
+      for (var i = 0; i < sharedKeys.length; i++) {
+        try { await window.storage.delete(sharedKeys[i], true); } catch (e) {}
+      }
+      for (var j = 0; j < personalKeys.length; j++) {
+        try { await window.storage.delete(personalKeys[j], false); } catch (e) {}
+      }
+      window.ChurchAdmin.authenticated = false;
+      window.ChurchAdmin.PASSWORD = 'prayerteam2026';
+
+      resetPanel.classList.remove('open');
+      window.churchToast('Everything has been reset. Redirecting to the homepage...');
+      setTimeout(function () { window.location.href = 'home.html'; }, 1200);
+    });
+  });
+
+  showDashboardIfAuthed();
+})();
+</script>
+
+</body>
+</html>
